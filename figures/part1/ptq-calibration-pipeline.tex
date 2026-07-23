@@ -1,0 +1,31 @@
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.98\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=7mm and 9mm,
+    box/.style={draw,rounded corners,align=center,minimum height=9mm,minimum width=30mm},
+    decision/.style={draw,diamond,aspect=2,align=center,inner sep=1.5pt},
+    flow/.style={-{Latex},thick}
+  ]
+    \node[box,fill=blue!8] (float) {mô hình float\\đã huấn luyện};
+    \node[box,fill=orange!12,below=of float] (caldata) {calibration set\\đại diện};
+    \node[box,fill=orange!12,right=of float] (observe) {forward pass\\observer thu thống kê};
+    \node[box,fill=green!10,right=of observe] (encoding) {chọn range\\và encoding};
+    \node[box,fill=purple!9,below=of encoding] (quant) {graph/model\\quantized};
+    \node[box,fill=blue!8,left=of quant] (valdata) {validation set\\tách biệt, có nhãn};
+    \node[decision,fill=yellow!12,below=of quant] (gate) {metric đạt?};
+    \node[align=center,text width=25mm,below left=6mm and 2mm of gate] (fail) {chưa đạt:\\chỉnh range/scope};
+    \node[align=center,text width=25mm,below right=6mm and 2mm of gate] (pass) {đạt:\\kiểm tra backend};
+    \draw[flow] (float)--(observe);
+    \draw[flow] (caldata)--(observe);
+    \draw[flow] (observe)--(encoding);
+    \draw[flow] (encoding)--(quant);
+    \draw[flow] (valdata)--(gate);
+    \draw[flow] (quant)--(gate);
+    \draw[flow] (gate)--(fail);
+    \draw[flow] (gate)--(pass);
+  \end{tikzpicture}%
+  }
+  \caption{PTQ tách nhánh chọn encoding bằng calibration khỏi nhánh đánh giá chất lượng bằng validation.}
+  \label{fig:ptq-calibration-pipeline}
+\end{figure}

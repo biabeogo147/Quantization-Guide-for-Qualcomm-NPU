@@ -1,0 +1,172 @@
+\chapter*{Bảng thuật ngữ}
+\label{chap:glossary}
+\addcontentsline{toc}{chapter}{Bảng thuật ngữ}
+\markboth{Bảng thuật ngữ}{Bảng thuật ngữ}
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{0.23\textwidth}>{\RaggedRight\arraybackslash}p{0.29\textwidth}>{\RaggedRight\arraybackslash}p{0.40\textwidth}@{}}
+\toprule
+Thuật ngữ & Tiếng Việt & Định nghĩa \\
+\midrule
+\endfirsthead
+\toprule
+Thuật ngữ & Tiếng Việt & Định nghĩa \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\small\itshape Tiếp ở trang sau} \\
+\endfoot
+\bottomrule
+\endlastfoot
+50th percentile & phân vị thứ 50 & Phân vị 50 phần trăm thường dùng làm trung vị theo quy ước đã chọn \\
+95th percentile & phân vị thứ 95 & Phân vị 95 phần trăm theo estimator đã công bố \\
+99th percentile & phân vị thứ 99 & Phân vị 99 phần trăm theo estimator đã công bố \\
+Acceptance gate & cổng chấp nhận & Tập điều kiện định lượng phải đạt trước khi artifact được phép đi tiếp \\
+Accumulator & bộ tích lũy & Nơi giữ tổng trung gian của nhiều MAC \\
+Activation & giá trị kích hoạt & Tensor sinh ra khi xử lý một đầu vào \\
+Affine quantization & lượng tử hóa affine & Ánh xạ tuyến tính có scale và zero-point từ giá trị thực sang mã nguyên \\
+Asymmetric quantization & lượng tử hóa bất đối xứng & Cho phép khoảng thực không đối xứng và zero-point khác 0 \\
+Automatic Speech Recognition & nhận dạng tiếng nói tự động & Nhiệm vụ biến tín hiệu tiếng nói thành chuỗi ký hiệu hoặc văn bản \\
+Autoregressive loop & vòng lặp tự hồi quy & Vòng lặp tạo output tiếp theo dựa trên các output đã tạo trước đó \\
+Axis & trục & Một hướng đánh chỉ số tensor \\
+Backend & hệ thực thi đích & Thư viện hoặc implementation nhận graph đã chuyển đổi để chạy trên một loại thiết bị \\
+Baseline & cấu hình chuẩn đối chiếu & Cấu hình và protocol được khóa để làm mốc so sánh mọi biến thể \\
+Bias & độ lệch & Parameter được cộng sau kết hợp trọng số \\
+Bias quantization & lượng tử hóa bias & Mã hóa bias theo scale tích của input và weight \\
+Binary representation & biểu diễn nhị phân & Cách viết số bằng các lũy thừa của 2 \\
+Bit & chữ số nhị phân & Đơn vị thông tin nhận giá trị 0 hoặc 1 \\
+Broadcasting & mở rộng ngầm & Quy tắc lặp logic chiều thiếu hoặc bằng 1 \\
+Byte & nhóm tám bit & Đơn vị lưu trữ gồm tám bit \\
+Cache or state & bộ nhớ đệm hoặc trạng thái & Tensor lưu thông tin từ các bước thời gian trước để tái sử dụng ở bước tiếp theo \\
+Calibration dataset & tập dữ liệu hiệu chuẩn & Tập input đại diện dùng để thu thống kê activation và chọn encoding \\
+Central Processing Unit & bộ xử lý trung tâm & Bộ xử lý đa dụng và linh hoạt \\
+Character Error Rate & tỷ lệ lỗi ký tự & Công thức edit error rate áp dụng với đơn vị ký tự sau quy tắc chuẩn hóa đã chốt \\
+Checksum & mã kiểm toàn vẹn & Giá trị băm dùng để nhận diện nội dung byte của tệp \\
+Chunk & đoạn xử lý & Nhóm frame liên tiếp được đưa qua mô hình trong một lượt streaming \\
+Clipping & cắt ngưỡng & Giới hạn giá trị vào khoảng đã chọn \\
+Clipping threshold & ngưỡng cắt & Biên chủ động dùng để giới hạn dữ liệu trước khi lượng tử hóa \\
+Compiler & trình biên dịch & Thành phần chuyển và tối ưu graph sang biểu diễn mà backend có thể thực thi \\
+Computation graph & đồ thị tính toán & Đồ thị có nút là operator và cạnh mang tensor \\
+Context binary & nhị phân ngữ cảnh & Artifact backend đã biên dịch có thể được nạp lại thay vì chuyển đổi graph từ đầu \\
+Context window & cửa sổ ngữ cảnh & Phạm vi frame quá khứ hoặc tương lai mà phép tính được phép sử dụng \\
+Cosine similarity & độ tương đồng cosin & Tỷ số dot product trên tích độ dài hai vector \\
+Data type & kiểu dữ liệu & Quy tắc diễn giải bit và phép toán hợp lệ \\
+Debugging & gỡ lỗi & Quá trình thu hẹp nguyên nhân sai khác bằng các phép đo và đối chứng có kiểm soát \\
+Decoder & bộ giải mã & Thành phần dùng lịch sử output để tạo biểu diễn ngữ cảnh nhãn hoặc dự đoán ký hiệu \\
+Deep Learning & học sâu & Nhánh học máy dùng nhiều lớp biến đổi liên tiếp \\
+Dequantization & giải lượng tử hóa & Dùng encoding để biến mã nguyên thành giá trị thực xấp xỉ \\
+Dynamic quantization & lượng tử hóa động & Cách tính encoding activation từ dữ liệu hiện tại trong lúc inference \\
+Dynamic range & dải động & Khoảng từ giá trị nhỏ nhất đến lớn nhất được xét \\
+Dynamic shape & shape động & Shape có ít nhất một chiều được quyết định khi chạy \\
+Encoder & bộ mã hóa & Thành phần biến chuỗi frame đặc trưng thành biểu diễn âm học bậc cao \\
+Energy consumption & năng lượng tiêu thụ & Năng lượng dùng để hoàn thành công việc \\
+Entropy calibration & hiệu chuẩn theo entropy & Cách thử các ngưỡng rồi chọn phân bố lượng tử gần phân bố tham chiếu theo tiêu chí thông tin \\
+EPContext & ngữ cảnh execution provider & Operator thuộc miền Microsoft đóng gói hoặc tham chiếu context do execution provider tạo \\
+Exact parity & tính tương đương chính xác & Yêu cầu hai output giống hệt theo quy tắc so sánh đã định nghĩa \\
+Execution Provider & trình cung cấp thực thi & Thành phần ONNX Runtime nhận và thực thi các node hoặc subgraph trên backend \\
+Exponent & trường số mũ & Phần khái niệm chọn thang độ lớn \\
+Fake quantization & lượng tử hóa giả lập & Phép quantize rồi dequantize trong graph huấn luyện trong khi tensor lưu và phép toán chính vẫn ở float \\
+Fallback & chạy lùi & Cơ chế chuyển node không được backend ưu tiên nhận sang provider khác thường là CPU \\
+Fixed shape & shape cố định & Shape có mọi chiều được chốt trước khi tạo session hoặc compile \\
+Fixed-point number & số dấu phẩy cố định & Biểu diễn dùng hệ số tỷ lệ cố định và bước đều \\
+Floating-point number & số dấu phẩy động & Biểu diễn dùng thang lũy thừa với độ phân giải thay đổi \\
+FP16 & số dấu phẩy động 16 bit & Tên thường dùng cho dtype dấu phẩy động 16 bit \\
+FP32 & số dấu phẩy động 32 bit & Tên thường dùng cho dtype dấu phẩy động 32 bit \\
+Frame & khung tín hiệu & Đoạn ngắn gồm các mẫu liên tiếp được dùng như một đơn vị phân tích cục bộ \\
+General Matrix Multiplication & phép nhân ma trận tổng quát & Operator kết hợp nhân ma trận và các thành phần bổ sung \\
+Graph partition & phân vùng đồ thị & Subgraph liên thông được giao cho một execution provider \\
+Graphics Processing Unit & bộ xử lý đồ họa & Bộ xử lý song song cho nhiều phép tính giống nhau \\
+Hardware accelerator & bộ gia tốc phần cứng & Khối tính toán chuyên dụng cho một lớp workload \\
+Hexagon Tensor Processor & bộ xử lý tensor Hexagon & Backend tensor của Qualcomm Hexagon dùng để offload compute lên NPU \\
+Histogram & biểu đồ tần suất & Bảng hoặc đồ thị đếm số giá trị trong từng khoảng \\
+Host--device transfer & truyền dữ liệu host--thiết bị & Sao chép hoặc đồng bộ tensor giữa bộ xử lý điều phối và accelerator \\
+Inference & suy luận & Giai đoạn dùng tham số cố định để tính đầu ra cho dữ liệu mới \\
+INT16 & số nguyên có dấu 16 bit & Dtype bù hai mười sáu bit \\
+INT32 & số nguyên có dấu 32 bit & Dtype bù hai rộng ba mươi hai bit \\
+INT8 & số nguyên có dấu 8 bit & Dtype số nguyên có dấu rộng tám bit \\
+Joiner & bộ kết hợp & Thành phần kết hợp biểu diễn encoder và decoder để tạo điểm số nhãn \\
+Kullback--Leibler divergence & độ phân kỳ Kullback--Leibler & Đại lượng đo mức mất thông tin khi dùng một phân bố xấp xỉ thay phân bố tham chiếu \\
+Latency & độ trễ & Thời gian từ khi gửi yêu cầu đến khi nhận kết quả \\
+Latency percentile & phân vị độ trễ & Giá trị mà một tỷ lệ đã chọn của các mẫu độ trễ không vượt quá theo quy tắc percentile đã công bố \\
+Layer sensitivity & độ nhạy theo layer & Mức thay đổi chất lượng khi cấu hình quantization của một layer được thay đổi riêng \\
+Log-Mel feature & đặc trưng log-Mel & Logarit của năng lượng sau Mel filterbank với ngưỡng sàn dương để tránh logarit của không \\
+Machine Learning & học máy & Phương pháp học quy luật từ dữ liệu để dự đoán hoặc quyết định \\
+MatMul & phép nhân ma trận & Operator tạo tổng các tích của hàng và cột \\
+Matrix & ma trận & Mảng hai chiều theo hàng và cột \\
+Mean Absolute Error & sai số tuyệt đối trung bình & Trung bình trị tuyệt đối sai số từng phần tử \\
+Mean Squared Error & sai số bình phương trung bình & Trung bình bình phương sai số từng phần tử \\
+Mel filterbank & bộ lọc Mel & Tập bộ lọc theo thang Mel gộp năng lượng các bin phổ thành các dải tần \\
+Memory footprint & dung lượng bộ nhớ chiếm dụng & Tổng bộ nhớ sống ở một thời điểm \\
+MinMax calibration & hiệu chuẩn MinMax & Cách chọn range từ giá trị nhỏ nhất và lớn nhất đã quan sát \\
+Mixed precision & độ chính xác hỗn hợp & Cấu hình dùng nhiều bit-width hoặc dtype trong cùng graph \\
+Multiply--Accumulate & nhân--tích lũy & Nhân hai phần tử rồi cộng vào tổng \\
+Neural Network & mạng nơ-ron & Mô hình gồm các lớp phép tính nối tiếp \\
+Neural Processing Unit & bộ xử lý nơ-ron & Bộ gia tốc chuyên cho phép tính mạng nơ-ron \\
+Normalization & chuẩn hóa & Biến đổi activation về thang hoặc thống kê kiểm soát \\
+Observer & bộ quan sát & Thành phần ghi thống kê tensor khi chạy mẫu calibration \\
+Operator & phép toán & Bước biến đổi tensor đầu vào thành tensor đầu ra \\
+Operator attribute & thuộc tính operator & Giá trị cấu hình gắn với operator nhưng không phải tensor input \\
+Outlier & giá trị ngoại lai & Giá trị có độ lớn xa phần lớn dữ liệu \\
+Overflow & tràn trên & Kết quả vượt khả năng biểu diễn \\
+Parameter & tham số & Giá trị số được học và lưu trong mô hình \\
+Parity & tính tương đương & Mức hai cấu hình đáp ứng cùng một contract đầu ra hoặc metric đã công bố \\
+Peak memory & bộ nhớ đỉnh & Mức bộ nhớ lớn nhất quan sát trong boundary đo đã định nghĩa \\
+Per-axis quantization & lượng tử hóa theo trục & Mỗi lát tensor dọc một axis có encoding riêng \\
+Per-channel quantization & lượng tử hóa theo kênh & Mỗi channel theo axis đã chọn có encoding riêng \\
+Per-tensor quantization & lượng tử hóa theo tensor & Toàn bộ tensor dùng chung một encoding \\
+Percentile calibration & hiệu chuẩn theo phân vị & Cách chọn ngưỡng từ một phân vị của phân bố đã quan sát \\
+Post-Training Quantization & lượng tử hóa sau huấn luyện & Nhóm phương pháp lượng tử hóa mô hình đã huấn luyện mà không cập nhật weight bằng huấn luyện lại \\
+Provenance & nguồn gốc artifact & Bản ghi nối nguồn recipe checksum toolchain và kết quả kiểm định của artifact \\
+Provider coverage & mức bao phủ của trình cung cấp thực thi & Tỷ lệ hoặc danh sách operator partition thực sự được giao cho provider mục tiêu \\
+QNN Execution Provider & trình cung cấp thực thi QNN & Execution Provider của ONNX Runtime dùng QNN SDK để dựng graph và gọi backend Qualcomm \\
+Qualcomm AI Runtime & bộ thực thi trí tuệ nhân tạo Qualcomm & Bộ SDK Qualcomm hợp nhất các API và công cụ xử lý mô hình \\
+Qualcomm Neural Network & mạng nơ-ron Qualcomm & Tên SDK và API Qualcomm dùng để xây dựng graph cho các backend Qualcomm \\
+Quantization & lượng tử hóa & Ánh xạ giá trị sang tập mức rời rạc ít bit hơn \\
+Quantization encoding & bộ mã lượng tử hóa & Tập scale zero-point dtype và granularity dùng để diễn giải mã nguyên \\
+Quantization error & sai số lượng tử hóa & Hiệu giữa giá trị gốc và giá trị tái tạo \\
+Quantization granularity & mức chi tiết lượng tử hóa & Quy tắc xác định nhóm phần tử dùng chung một encoding \\
+Quantization-Aware Training & huấn luyện nhận biết lượng tử hóa & Quá trình fine-tune mô hình khi đường forward mô phỏng quantization noise \\
+Quantize--DeQuantize & lượng tử hóa--giải lượng tử hóa & Cách biểu diễn graph chèn cặp QuantizeLinear và DequantizeLinear quanh tensor \\
+Quantized Operator & operator lượng tử hóa & Cách biểu diễn thay operator float bằng operator có ngữ nghĩa quantized riêng \\
+Quantized range & miền mã lượng tử & Khoảng mã nguyên từ q-min đến q-max mà dtype cho phép \\
+Rank & số chiều & Số axis của tensor \\
+Real-Time Factor & hệ số thời gian thực & Tỷ số thời gian xử lý trên thời lượng âm thanh tại cùng đơn vị \\
+Representable range & miền biểu diễn & Tập giá trị dtype có thể chứa \\
+Requantization & lượng tử hóa lại & Chuyển accumulator từ scale tích sang encoding đầu ra \\
+Resolution & độ phân giải & Khoảng cách giữa hai mức kề nhau \\
+Round to nearest, ties to even & làm tròn gần nhất và điểm hòa về số chẵn & Quy tắc chọn mã chẵn khi điểm hòa \\
+Rounding & làm tròn & Chọn một mức hữu hạn cho giá trị giữa các mức \\
+Sample rate & tần số lấy mẫu & Số mẫu âm thanh được ghi trong một giây \\
+Saturation & bão hòa & Trả về biên dtype khi kết quả vượt miền \\
+Saturation arithmetic & số học bão hòa & Quy tắc trả về biên gần nhất thay vì quấn vòng khi kết quả vượt range \\
+Scalar & vô hướng & Một giá trị đơn \\
+Scale & hệ số tỷ lệ & Khoảng cách theo đơn vị tensor thực giữa hai mã nguyên kề nhau \\
+Shape & hình dạng & Bộ độ dài theo từng axis \\
+Short-Time Fourier Transform & biến đổi Fourier thời gian ngắn & Phép biến đổi Fourier trên từng frame có cửa sổ để mô tả nội dung tần số theo thời gian \\
+Sign & trường dấu & Phần khái niệm xác định dấu của số dấu phẩy động \\
+Signal-to-Quantization-Noise Ratio & tỷ số tín hiệu trên nhiễu lượng tử & Tỷ số năng lượng tín hiệu trên năng lượng sai số lượng tử \\
+Signed integer & số nguyên có dấu & Số nguyên biểu diễn cả giá trị âm và không âm \\
+Significand & phần định trị & Phần khái niệm giữ các chữ số có nghĩa \\
+Softmax & chuẩn hóa mũ & Biến vector điểm thành giá trị không âm tổng bằng 1 \\
+Startup latency & độ trễ khởi tạo & Thời gian tạo session nạp artifact và chuẩn bị backend trước lượt inference đầu tiên \\
+Startup time & thời gian khởi động & Thời gian chuẩn bị trước lần chạy hữu ích đầu tiên \\
+Static quantization & lượng tử hóa tĩnh & Cách chốt encoding activation trước inference từ calibration \\
+Steady-state latency & độ trễ trạng thái ổn định & Độ trễ mỗi lượt sau khi các chi phí khởi tạo và warm-up đã được xử lý theo protocol \\
+Straight-Through Estimator & bộ ước lượng truyền thẳng & Quy ước dùng đạo hàm xấp xỉ để truyền gradient qua phép làm tròn không khả vi \\
+Symmetric quantization & lượng tử hóa đối xứng & Chọn khoảng thực đối xứng quanh 0 và thường dùng zero-point 0 cho kiểu có dấu \\
+Task quality & chất lượng nhiệm vụ & Mức đạt yêu cầu ứng dụng đo bằng metric miền bài toán như WER hoặc CER \\
+Tensor & mảng số nhiều chiều & Khối dữ liệu số có dtype và shape xác định \\
+Throughput & thông lượng & Số yêu cầu hoàn thành trên một đơn vị thời gian \\
+Two's complement & mã bù hai & Quy ước số có dấu với trọng số bit cao nhất âm \\
+UINT8 & số nguyên không dấu 8 bit & Dtype không dấu tám bit \\
+Underflow & tràn dưới & Giá trị khác 0 quá nhỏ để biểu diễn bình thường \\
+Unsigned integer & số nguyên không dấu & Số nguyên dùng toàn bộ bit cho giá trị không âm \\
+Validation dataset & tập dữ liệu kiểm định & Tập dữ liệu tách biệt dùng để đo chất lượng nhiệm vụ sau khi chốt cấu hình \\
+Vector & véc-tơ & Dãy một chiều có thứ tự \\
+Warm-up & chạy làm nóng & Các lượt chạy chuẩn bị cache kernel memory hoặc trạng thái runtime trước giai đoạn đo ổn định \\
+Waveform & dạng sóng & Dãy mẫu biên độ của tín hiệu âm thanh theo thời gian \\
+Weight & trọng số & Parameter nhân với đầu vào \\
+Weight 8-bit Activation 16-bit & weight 8 bit activation 16 bit & Cấu hình weight tám bit và activation mười sáu bit \\
+Weight 8-bit Activation 8-bit & weight 8 bit activation 8 bit & Cấu hình lượng tử hóa weight và activation đều tám bit \\
+Window function & hàm cửa sổ & Dãy hệ số nhân với một frame trước biến đổi Fourier để kiểm soát biên đoạn tín hiệu \\
+Word Error Rate & tỷ lệ lỗi từ & Tổng số thay thế xóa và chèn chia cho số từ trong câu tham chiếu \\
+Zero-point & điểm không & Mã nguyên đại diện cho giá trị thực bằng không \\
+\end{longtable}

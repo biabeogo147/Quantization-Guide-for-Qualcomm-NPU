@@ -1,0 +1,163 @@
+\chapter{Quantization tuyến tính: scale và zero-point}
+\label{chap:linear-quantization}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể xem quantization như một phép ánh xạ có thể tính bằng tay; suy ra scale và zero-point từ hai khoảng; quantize, dequantize và tách sai số do rounding khỏi sai số do clipping. Người đọc cũng có thể ghi rõ miền, dtype và đơn vị của mọi biến thay vì chỉ nhớ một công thức.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:number-representation} đã xây dựng bit, dtype, range, resolution, rounding và clipping. Chương~\ref{chap:tensor-computation} đã giải thích tensor và activation. Chương này dùng phép trừ, chia, làm tròn và giới hạn một số vào một khoảng.
+
+\section{Vấn đề cần giải quyết}
+Một tensor float có vô số giá trị khả dĩ trong một khoảng, còn dtype nguyên chỉ có hữu hạn mã. Ta cần một quy tắc trả lời ba câu hỏi: mỗi mã nguyên cách mã bên cạnh bao nhiêu theo đơn vị của tensor; mã nào biểu diễn số thực (0); và điều gì xảy ra khi giá trị nằm ngoài khoảng đã chọn. Không lưu những thông tin này cùng tensor thì cùng mã nguyên có thể được diễn giải thành nhiều giá trị thực khác nhau.
+
+\section{Khái niệm mới}
+\label{term:affine-quantization}\FirstTerm{affine-quantization}{Affine quantization (lượng tử hóa affine)} là phép ánh xạ tuyến tính có thêm một độ dịch, biến giá trị thực thành mã nguyên hữu hạn. Từ ``affine'' nhấn mạnh rằng đường thẳng có thể không đi qua gốc tọa độ.
+
+\label{term:scale}\FirstTerm{scale}{Scale (hệ số tỷ lệ)} là độ thay đổi theo đơn vị của tensor thực khi mã nguyên tăng một đơn vị. Scale luôn dương.
+\label{term:zero-point}\FirstTerm{zero-point}{Zero-point (điểm không)} là mã nguyên đại diện cho giá trị thực bằng (0).
+\label{term:quantized-range}\FirstTerm{quantized-range}{Quantized range (miền mã lượng tử)} là khoảng mã nguyên đóng từ biên nhỏ nhất đến biên lớn nhất mà encoding cho phép.
+\label{term:encoding}\FirstTerm{encoding}{Quantization encoding (bộ mã lượng tử hóa)} là tập gồm scale, zero-point, dtype, quantized range và granularity cần để diễn giải tensor integer. Ở đây, granularity được hiểu trước là quy tắc tensor hoặc channel nào dùng chung một encoding; Chương~\ref{chap:range-and-granularity} sẽ định nghĩa và so sánh các lựa chọn.
+\label{term:dequantization}\FirstTerm{dequantization}{Dequantization (giải lượng tử hóa)} là phép biến mã nguyên trở lại giá trị thực xấp xỉ.
+\label{term:quantization-error}\FirstTerm{quantization-error}{Quantization error (sai số lượng tử hóa)} là hiệu giữa giá trị gốc và giá trị được tái tạo.
+
+\section{Giải thích trực giác}
+Hãy hình dung một thước có các vạch cách đều. Scale là khoảng cách thật giữa hai vạch; zero-point cho biết vạch nào mang nhãn $0$. Rounding chọn vạch gần nhất. Clipping giữ con trượt tại vạch đầu hoặc cuối khi giá trị đi ra ngoài thước. Hình~\ref{fig:affine-quantization-map} minh họa thước năm mã $0,1,2,3,4$ cho khoảng thực từ $-1$ đến $1$.
+
+\input{figures/part1/affine-quantization-map}
+
+\section{Giải thích toán học}
+\label{sym:real-value}\FirstSymbol{real-value}{x} là một phần tử tensor thực, có miền $x\in\mathbb{R}$, dtype float và đơn vị giống đại lượng mà tensor biểu diễn. \label{sym:quantized-code}\FirstSymbol{quantized-code}{q} là mã nguyên không thứ nguyên, có dtype quantized. \label{sym:scale-symbol}\FirstSymbol{scale-symbol}{s} là scale thực dương, có đơn vị ``đơn vị của $x$ trên một mã''. \label{sym:zero-point-symbol}\FirstSymbol{zero-point-symbol}{z} là zero-point nguyên, không thứ nguyên. \label{sym:quantized-min}\FirstSymbol{quantized-min}{q_{\min}} và \label{sym:quantized-max}\FirstSymbol{quantized-max}{q_{\max}} là hai biên nguyên, với $q_{\min}<q_{\max}$.
+
+Giả sử khoảng thực đóng cần phủ là \label{sym:calibration-min}\FirstSymbol{calibration-min}{x_{\min}} đến \label{sym:calibration-max}\FirstSymbol{calibration-max}{x_{\max}}, có cùng đơn vị với $x$, dtype float và $x_{\min}<x_{\max}$. Ta muốn hai khoảng có cùng độ dài sau khi đổi đơn vị:
+\begin{align}
+  (q_{\max}-q_{\min})s &= x_{\max}-x_{\min},\\
+  s &= \frac{x_{\max}-x_{\min}}{q_{\max}-q_{\min}}.
+  \label{eq:affine-scale}
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(s\): scale thực dương, có đơn vị giá trị thực trên một mã;
+  \item \(x_{\min},x_{\max}\): hai biên miền thực, cùng đơn vị với tensor;
+  \item \(q_{\min},q_{\max}\): hai biên mã nguyên, không thứ nguyên.
+\end{itemize}
+\FormulaMeaning Phép trừ tạo độ dài từng miền; phép chia phân độ dài thực cho số khoảng giữa hai mã biên.
+\FormulaConditions Cần \(x_{\max}>x_{\min}\) và \(q_{\max}>q_{\min}\) để scale hữu hạn và dương.
+
+Để $x_{\min}$ khớp $q_{\min}$, bắt đầu từ quan hệ $x=s(q-z)$:
+\begin{align}
+  x_{\min} &= s(q_{\min}-z),\\
+  \frac{x_{\min}}{s} &= q_{\min}-z,\\
+  z &= q_{\min}-\frac{x_{\min}}{s}.
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(z\): zero-point, tức mã nguyên đại diện cho giá trị thực \(0\);
+  \item \(x_{\min}\) và \(q_{\min}\): hai biên cần được căn khớp;
+  \item \(s\): scale từ Công thức~\eqref{eq:affine-scale}.
+\end{itemize}
+\FormulaMeaning Ba dòng lần lượt đặt quan hệ affine tại cận dưới, chia hai vế cho scale và cô lập zero-point.
+\FormulaConditions Phép chia yêu cầu \(s>0\); kết quả đại số có thể chưa phải số nguyên hợp lệ của dtype.
+Vế phải có thể không nguyên nên encoding thực tế dùng
+\begin{equation}
+  z=\operatorname{clip}\!\left(
+  \operatorname{round}\!\left(q_{\min}-\frac{x_{\min}}{s}\right),
+  q_{\min},q_{\max}\right).
+  \label{eq:affine-zero-point}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(z\): zero-point nguyên sau khi làm tròn và giới hạn;
+  \item \(x_{\min}/s\): vị trí không thứ nguyên của cận thực trên lưới mã;
+  \item \(q_{\min},q_{\max}\): miền mã hợp lệ của dtype.
+\end{itemize}
+\FormulaMeaning Round đưa zero-point về mã nguyên; clip bảo đảm mã nằm trong dtype.
+\FormulaConditions Làm tròn hoặc clip \(z\) có thể làm miền thực sự biểu diễn được lệch khỏi miền danh nghĩa.
+
+Phép quantization đầy đủ là
+\begin{equation}
+  q=\operatorname{clip}\!\left(
+  \operatorname{round}\!\left(\frac{x}{s}\right)+z,
+  q_{\min},q_{\max}\right).
+  \label{eq:affine-quantize}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x\): phần tử tensor thực;
+  \item \(q\): mã nguyên đầu ra, không thứ nguyên;
+  \item \(s\) và \(z\): scale và zero-point của encoding;
+  \item \(q_{\min},q_{\max}\): hai biên mã của dtype.
+\end{itemize}
+\FormulaMeaning Chia cho \(s\) đổi giá trị thực thành số bước; round chọn mã gần nhất; cộng \(z\) dịch gốc; clip giữ mã trong miền.
+\FormulaConditions \(s>0\). Rounding quyết định điểm hòa; clipping làm sai số có thể vượt \(s/2\) với giá trị ngoài miền biểu diễn.
+
+Phép dequantization không cần round. \label{sym:reconstructed-value}\FirstSymbol{reconstructed-value}{\hat{x}} là giá trị thực được tái tạo:
+\begin{equation}
+  \hat{x}=s(q-z).
+  \label{eq:affine-dequantize}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\hat{x}\): giá trị float tái tạo, cùng đơn vị với \(x\);
+  \item \(q\): mã nguyên quantized;
+  \item \(s\) và \(z\): scale và zero-point của cùng encoding.
+\end{itemize}
+\FormulaMeaning Trừ zero-point đưa mã về tọa độ quanh gốc; nhân scale khôi phục đơn vị thực.
+\FormulaConditions Phải dùng cùng encoding đã tạo ra \(q\).
+
+\label{sym:quant-error}\FirstSymbol{quant-error}{e} là error tạo bởi quantization rồi dequantization:
+\begin{equation}
+  e=x-\hat{x}.
+  \label{eq:quantization-error}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(e\): sai số tái tạo, cùng đơn vị với tensor;
+  \item \(x\): giá trị gốc;
+  \item \(\hat{x}\): giá trị sau quantization và dequantization.
+\end{itemize}
+\FormulaMeaning Dấu dương cho biết giá trị tái tạo thấp hơn giá trị gốc; dấu âm cho biết giá trị tái tạo cao hơn.
+\FormulaConditions Hai giá trị phải thuộc cùng tensor boundary và cùng đơn vị trước khi lấy hiệu.
+
+\section{Ví dụ số cụ thể}
+Giữ $s=\ExampleAffineSmallScale$, $z=\ExampleAffineSmallZeroPoint$, $q_{\min}=0$, $q_{\max}=4$.
+
+Với $x=0.6$: $x/s=0.6/0.5=1.2$; round thành $1$; cộng zero-point được $1+2=\ExampleAffineMidCode$; mã nằm trong range nên clip không đổi. Dequantization cho $\hat{x}=0.5(3-2)=\ExampleAffineMidReconstructed$, do đó $e=0.6-0.5=\ExampleAffineMidError$. Sai số này đến từ rounding.
+
+Với $x=1.4$: $x/s=2.8$; round thành $3$; cộng zero-point được $5$, vượt $q_{\max}=4$, nên clip trả về $q=\ExampleAffineHighClippedCode$. Dequantization cho $\hat{x}=0.5(4-2)=\ExampleAffineHighReconstructed$, và $e=1.4-1.0=\ExampleAffineHighError$. Phần sai số lớn ở đây đến từ clipping. Bảng~\ref{tab:affine-example} giữ riêng mã nguyên không thứ nguyên và giá trị thực có đơn vị tensor.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Hai nguồn sai số trong ví dụ affine năm mã.}
+  \label{tab:affine-example}
+  \begin{tabular}{@{}rrrrl@{}}
+    \toprule
+    (x) & mã trước clip & (q) & (hat{x}) & nguồn sai số chính \\
+    \midrule
+    $0.6$ & $3$ & \ExampleAffineMidCode & \ExampleAffineMidReconstructed & rounding \\
+    $1.4$ & $5$ & \ExampleAffineHighClippedCode & \ExampleAffineHighReconstructed & clipping \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Mã \(q\) có cùng đơn vị với giá trị thực \(x\).\par
+        \textbf{Đính chính:} Mã nguyên không thứ nguyên; chỉ \(s(q-z)\) mới khôi phục đơn vị tensor.
+  \item \textbf{Hiểu nhầm:} Zero-point luôn là mã nhỏ nhất.\par
+        \textbf{Đính chính:} Trong ví dụ, zero-point là \(2\), còn mã nhỏ nhất là \(0\).
+  \item \textbf{Hiểu nhầm:} Scale càng nhỏ thì quantization luôn càng tốt.\par
+        \textbf{Đính chính:} Scale nhỏ tăng độ phân giải nhưng thu hẹp khoảng thực khi số mã không đổi.
+  \item \textbf{Hiểu nhầm:} Dequantization khôi phục chính xác bit float đã mất.\par
+        \textbf{Đính chính:} Dequantization chỉ chọn giá trị đại diện của mức lượng tử tương ứng.
+  \item \textbf{Hiểu nhầm:} Hai runtime dùng cùng công thức affine sẽ cho kết quả hoàn toàn giống nhau.\par
+        \textbf{Đính chính:} Rounding, dtype và granularity có thể khác; phải kiểm tra toàn bộ encoding.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Weight và activation là các tensor có đơn vị logic khác nhau nên thường cần encoding khác nhau. NPU không chỉ nhận một mảng INT8/UINT8; backend còn phải hiểu scale, zero-point, axis và dtype tại từng biên operator. Một file có mã integer nhưng thiếu encoding không đủ để tái tạo giá trị. Một graph có node quantize/dequantize cũng chưa chứng minh mọi phép tính giữa chúng chạy bằng integer trên backend đích; placement phải được xác minh riêng. Chương hiện tại không khẳng định cấu hình Qualcomm cụ thể nào được hỗ trợ.
+
+\section{Tóm tắt chương}
+Affine quantization dùng scale để đổi đơn vị và zero-point để dịch gốc. Scale được suy ra từ tỷ số độ dài hai khoảng; zero-point được làm tròn và giới hạn vào dtype. Quantization gồm chia, round, dịch và clip; dequantization gồm trừ và nhân. Sai số trong range chủ yếu do rounding, còn giá trị ngoài range chịu clipping. Encoding phải đi cùng tensor khi inference.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

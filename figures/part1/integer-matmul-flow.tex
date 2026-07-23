@@ -1,0 +1,24 @@
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.98\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=7mm and 7mm,
+    box/.style={draw,rounded corners,align=center,minimum height=9mm,minimum width=23mm},
+    flow/.style={-{Latex},thick}
+  ]
+    \node[box,fill=blue!8] (qx) {$q_x,z_x$\\trừ zero-point};
+    \node[box,fill=blue!8,right=of qx] (qw) {$q_w,z_w$\\trừ zero-point};
+    \node[box,fill=orange!12,below right=8mm and -3mm of qx] (mac) {nhân và tích lũy\\INT32: $a$};
+    \node[box,fill=green!10,right=of mac] (bias) {cộng bias\\$q_b$};
+    \node[box,fill=purple!9,right=of bias] (req) {requantize\\$s_xs_w/s_y,z_y$};
+    \node[box,fill=red!8,right=of req] (out) {clip/saturate\\output $q_y$};
+    \draw[flow] (qx)--(mac);
+    \draw[flow] (qw)--(mac);
+    \draw[flow] (mac)--(bias);
+    \draw[flow] (bias)--(req);
+    \draw[flow] (req)--(out);
+  \end{tikzpicture}%
+  }
+  \caption{Đường dữ liệu từ mã input/weight đến output quantized; accumulator rộng hơn operand.}
+  \label{fig:integer-matmul-flow}
+\end{figure}

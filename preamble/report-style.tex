@@ -1,0 +1,74 @@
+% Phong cách report thống nhất cho toàn bộ phần nội dung.
+\geometry{
+  letterpaper,
+  left=25mm,
+  right=25mm,
+  top=25mm,
+  bottom=25mm,
+  includeheadfoot,
+  headheight=14pt,
+  headsep=7mm,
+  footskip=10mm
+}
+
+\setstretch{1.17}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\sisetup{
+  detect-all,
+  group-separator={\,},
+  group-minimum-digits=5,
+  output-decimal-marker={,}
+}
+
+\setlength{\emergencystretch}{2em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+
+% Tương thích với bản sửa longtable của LaTeX 2026 Q2: thay phần co vô hạn
+% bằng phần co hữu hạn để LuaLaTeX không phát cảnh báo giả khi tách trang.
+\makeatletter
+\patchcmd{\LT@output}
+  {\copy\LT@foot\vss}
+  {\copy\LT@foot\vskip\z@\@plus1fil\@minus\normalbaselineskip}
+  {}{}
+\patchcmd{\LT@output}
+  {\copy\LT@foot\vss}
+  {\copy\LT@foot\vskip\z@\@plus1fil\@minus\normalbaselineskip}
+  {}{}
+\makeatother
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}
+  {\chaptertitlename\ \thechapter}
+  {0.75\baselineskip}
+  {}
+\titlespacing*{\chapter}{0pt}{0pt}{2\baselineskip}
+\titleformat{\section}
+  {\normalfont\Large\bfseries}
+  {\thesection}{0.75em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{0.75em}{}
+\pretocmd{\section}{\Needspace{6\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{4\baselineskip}}{}{}
+
+\fancypagestyle{report}{%
+  \fancyhf{}
+  \fancyhead[C]{\small\itshape\nouppercase{\leftmark}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[C]{\small\itshape\nouppercase{\leftmark}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+\pagestyle{report}
+\renewcommand{\chaptermark}[1]{%
+  \markboth{\chaptername\ \thechapter.\ #1}{}%
+}

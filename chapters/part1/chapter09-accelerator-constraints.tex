@@ -1,0 +1,137 @@
+\chapter{Accelerator, backend và ràng buộc Qualcomm}
+\label{chap:accelerator-constraints}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể phân biệt graph đúng về toán học với graph được accelerator chấp nhận; mô tả vai trò của execution provider, backend và compiler; giải thích partition, fallback và host--device transfer; phân biệt fixed shape với dynamic shape; hiểu context binary và EPContext ở mức nguyên lý; tính tổng latency có partition; và xây một chuỗi bằng chứng đủ chặt trước khi nói compute đã chạy trên Qualcomm NPU. Người đọc sẽ không suy diễn một support matrix từ tên operator hoặc một lần compile thành công.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:tensor-computation} đã định nghĩa operator, rank, shape và dtype. Chương~\ref{chap:integer-inference} đã cho thấy một kernel quantized cần cả tổ hợp input, weight, accumulator và output. Chương~\ref{chap:ptq-and-calibration} đã phân biệt encoding với biểu diễn QDQ. Chương~\ref{chap:qat-and-mixed-precision} đã chỉ ra mixed precision chỉ hữu ích khi target chấp nhận cấu hình đó.
+
+\section{Vấn đề cần giải quyết}
+Một graph có thể cho output đúng trên CPU nhưng vẫn không compile cho NPU. Một graph khác có thể compile nhưng chỉ một phần chạy trên NPU. Khi một operator rơi về CPU, tensor phải rời accelerator rồi quay lại; thời gian transfer có thể xóa lợi ích của kernel nhanh. Tên \Code{MatMul} không đủ để kết luận support vì cùng tên còn khác dtype, rank, shape, attribute, encoding và phiên bản backend. Ta cần tách các lớp: ngữ nghĩa graph, khả năng provider nhận node, khả năng backend compile, placement lúc chạy và hiệu năng end-to-end.
+
+\section{Khái niệm mới}
+\label{term:accelerator}\FirstTerm{accelerator}{Hardware accelerator (bộ gia tốc phần cứng)} là khối tính toán chuyên dụng cho một lớp workload, chẳng hạn NPU cho phép toán neural network. Chuyên dụng có thể tăng hiệu năng hoặc hiệu quả năng lượng, nhưng đổi lại contract operator hẹp hơn CPU.
+
+\label{term:execution-provider}\FirstTerm{execution-provider}{Execution Provider (trình cung cấp thực thi, viết tắt là EP)} là thành phần của ONNX Runtime nhận các node hoặc subgraph mà nó có khả năng xử lý rồi cầu nối chúng tới SDK phần cứng. \label{term:backend}\FirstTerm{backend}{Backend (hệ thực thi đích)} là implementation hoặc thư viện thực sự xây dựng và chạy graph trên một loại thiết bị. Một EP có thể cung cấp nhiều backend.
+
+\label{term:compiler}\FirstTerm{compiler}{Compiler (trình biên dịch)} là thành phần chuyển và tối ưu graph sang biểu diễn backend có thể thực thi. Compiler có thể fuse operator, đổi layout, chọn kernel hoặc từ chối graph. \label{term:operator-attribute}\FirstTerm{operator-attribute}{Operator attribute (thuộc tính operator)} là giá trị cấu hình gắn với operator nhưng không phải tensor input, chẳng hạn axis hoặc cờ transpose. Attribute là một phần của support contract.
+
+\label{term:graph-partition}\FirstTerm{graph-partition}{Graph partition (phân vùng đồ thị)} là subgraph liên thông được giao cho một EP. \label{term:fallback}\FirstTerm{fallback}{Fallback (chạy lùi)} là cơ chế chuyển node mà EP ưu tiên không nhận sang provider khác, thường là CPU. Fallback giữ ứng dụng chạy được nhưng có thể che mất thiếu support và thêm transfer.
+
+\label{term:host-device-transfer}\FirstTerm{host-device-transfer}{Host--device transfer (truyền dữ liệu host--thiết bị)} là sao chép hoặc đồng bộ tensor giữa host điều phối, thường là CPU, và device accelerator. Transfer bao gồm cả chi phí driver, đồng bộ và đổi layout nếu có; không chỉ là số byte chia bandwidth danh nghĩa.
+
+\label{term:fixed-shape}\FirstTerm{fixed-shape}{Fixed shape (shape cố định)} có mọi chiều được chốt trước session hoặc compile. \label{term:dynamic-shape}\FirstTerm{dynamic-shape}{Dynamic shape (shape động)} có ít nhất một chiều được quyết định khi chạy. Dynamic shape khác \Term{dynamic-quantization}{dynamic quantization}: cái thứ nhất nói kích thước tensor, cái thứ hai nói thời điểm tính encoding.
+
+\label{term:context-binary}\FirstTerm{context-binary}{Context binary (nhị phân ngữ cảnh)} là artifact backend đã compile và serialize để nạp lại, tránh lặp toàn bộ chuyển đổi graph khi tạo session. \label{term:epcontext}\FirstTerm{epcontext}{EPContext (ngữ cảnh execution provider)} là operator thuộc miền Microsoft dùng để chứa hoặc tham chiếu context do EP tạo. Context binary chỉ hợp lệ trong compatibility boundary đã công bố; filename tồn tại không chứng minh nó nạp được hoặc chạy đúng trên device hiện tại.
+
+\label{term:qnn}\FirstTerm{qnn}{Qualcomm Neural Network (mạng nơ-ron Qualcomm, viết tắt là QNN)} là tên SDK/API Qualcomm dùng để xây graph cho các backend Qualcomm. \label{term:qnn-ep}\FirstTerm{qnn-ep}{QNN Execution Provider (trình cung cấp thực thi QNN, viết tắt là QNN EP)} là EP của ONNX Runtime dùng Qualcomm AI Engine Direct/QNN SDK để dựng QNN graph và gọi backend đã chọn. \label{term:qairt}\FirstTerm{qairt}{Qualcomm AI Runtime (bộ thực thi trí tuệ nhân tạo Qualcomm, viết tắt là QAIRT)} là bộ SDK Qualcomm bao gồm các API và công cụ xử lý mô hình theo từng phiên bản. \label{term:htp}\FirstTerm{htp}{Hexagon Tensor Processor (bộ xử lý tensor Hexagon, viết tắt là HTP)} là backend tensor Hexagon; trong tài liệu QNN EP hiện hành, chọn backend \Code{htp} offload compute tới NPU \cite{onnxRuntimeQnnEp,qualcommQairtSdk}.
+
+\section{Giải thích trực giác}
+Hãy hình dung graph là một tuyến giao hàng. EP là đơn vị điều phối chọn đoạn đường mình có thể phụ trách; backend là đội xe thật; compiler đóng gói hàng theo quy định đội xe; partition là đoạn tuyến giao cho một đội. Nếu có một cây cầu đội xe chuyên dụng không đi qua được, hàng phải dỡ xuống xe CPU rồi chất lại. Dù đoạn NPU chạy nhanh, hai lần dỡ hàng có thể làm cả tuyến chậm.
+
+Fixed shape giống khai trước kích thước kiện hàng để xe và kho được xếp vừa khít. Dynamic shape linh hoạt hơn nhưng backend phải có cơ chế xử lý nhiều kích thước hoặc compile nhiều biến thể. Context binary giống lưu sẵn kế hoạch tuyến đã phê duyệt; nó giảm chuẩn bị, không thay thế việc kiểm tra xe, phiên bản bản đồ và đích đến. Hình~\ref{fig:accelerator-partitioning} minh họa một operator CPU fallback tạo hai biên transfer.
+
+\input{figures/part1/accelerator-partitioning}
+
+\section{Giải thích toán học}
+Để không nhầm kernel latency với end-to-end latency, gọi \label{sym:total-latency}\FirstSymbol{total-latency}{T_{\text{total}}} là độ trễ toàn boundary đo; \label{sym:setup-latency}\FirstSymbol{setup-latency}{T_{\mathrm{setup}}} là phần chuẩn bị được đưa vào cùng boundary. Cả hai là số thực không âm, dtype đo thường là float64, đơn vị mili giây. Gọi \label{sym:partition-count}\FirstSymbol{partition-count}{P} là số partition và \label{sym:transfer-count}\FirstSymbol{transfer-count}{R} là số lần transfer/synchronization, đều là integer không âm. \label{sym:partition-latency}\FirstSymbol{partition-latency}{T_{\mathrm{part},i}} là thời gian partition thứ $i$ và \label{sym:transfer-latency}\FirstSymbol{transfer-latency}{T_{\mathrm{xfer},j}} là thời gian transfer thứ $j$, đều không âm và đo bằng mili giây:
+\begin{equation}
+  T_{\text{total}}
+  =T_{\mathrm{setup}}
+  +\sum_{i=1}^{P}T_{\mathrm{part},i}
+  +\sum_{j=1}^{R}T_{\mathrm{xfer},j}.
+  \label{eq:partitioned-total-latency}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(T_{\text{total}}\): độ trễ toàn boundary đo;
+  \item \(T_{\text{setup}}\): thời gian chuẩn bị nằm trong boundary;
+  \item \(T_{\text{part},i}\): thời gian partition thứ \(i\), với tổng cộng \(P\) partition;
+  \item \(T_{\text{xfer},j}\): thời gian transfer/synchronization thứ \(j\), với tổng cộng \(R\) lần.
+\end{itemize}
+\FormulaMeaning Trong timeline tuần tự, tổng độ trễ bằng setup cộng compute của mọi partition và mọi lần chuyển dữ liệu trên đường tới hạn.
+\FormulaConditions Nếu CPU và NPU chạy chồng lấp, phép cộng thẳng có thể đếm trùng và phải thay bằng phân tích critical path; boundary đo phải giống nhau giữa các cấu hình.
+
+Overflow số học không đáng kể với các khoảng mili giây nhỏ trong float64, nhưng timer integer nanosecond có thể overflow ở phép cộng rất dài; implementation phải dùng dtype đủ rộng. Clipping không thuộc công thức latency. Tuy vậy, timeout của benchmark là một dạng cắt quan sát: nếu chỉ bỏ các lượt quá chậm, percentile bị thiên lệch. Công thức được dùng sau profiling để giải thích vì sao một fallback có thể làm end-to-end latency khác kernel latency.
+
+Support của một node nên được xem như vị từ nhiều biến:
+\begin{multline*}
+  \operatorname{supported}(\text{operator},\text{opset},\text{dtype},
+  \text{rank},\text{shape},\\
+  \text{attribute},\text{encoding},\text{backend},\text{version}).
+\end{multline*}
+Biểu thức này không tính một số; nó liệt kê contract cần xác minh. Hai node cùng operator nhưng khác một biến có thể nhận kết quả support khác nhau. ``Version'' gồm ít nhất runtime/EP, SDK/backend và đôi khi firmware/driver. Vì support là discrete decision, không có phép nội suy từ SoC hoặc phiên bản lân cận.
+
+\section{Ví dụ số cụ thể}
+Xét timeline giả định: setup $2$ ms; partition NPU trước fallback $2$ ms; operator fallback CPU $3$ ms; partition NPU sau fallback $2$ ms; transfer NPU$\to$CPU $1.5$ ms và CPU$\to$NPU $1.5$ ms. Thay vào Công thức~\eqref{eq:partitioned-total-latency}:
+\[
+  T_{\text{total}}
+  =2+(2+3+2)+(1.5+1.5)
+  =\ExamplePartitionedTotalLatency\ \text{ms}.
+\]
+Mỗi số là thời gian đã đo trong cùng boundary, không phải ước lượng từ FLOP. Nếu graph được một partition accelerator khác nhận trọn với setup $2$ ms, compute $5$ ms và không có transfer nội bộ trong boundary, tổng là $\ExampleAllAcceleratorTotalLatency$ ms. So sánh hai tổng cho thấy ``một phần chạy NPU'' không đủ dự đoán đường nào nhanh hơn.
+
+Nếu CPU baseline trong cùng điều kiện là $24$ ms, speedup của đường partitioned là
+\[
+  S=\frac{24}{\ExamplePartitionedTotalLatency}
+   =\ExamplePartitionedSpeedupOverCpu.
+\]
+Đây là đại lượng không thứ nguyên. Kết quả chỉ có ý nghĩa nếu warm-up, số thread, input, power state và boundary giống nhau. Rounding khi báo cáo nên giữ đủ chữ số để không biến khác biệt nhỏ thành kết luận; ví dụ này ra số nguyên nên không cần làm tròn.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi bằng chứng tăng dần cho execution trên accelerator.}
+  \label{tab:accelerator-evidence-layers}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Lớp bằng chứng & Chứng minh được & Chưa chứng minh được \\
+    \midrule
+    graph checker/CPU output & graph hợp lệ ở runtime kiểm tra & backend đích hỗ trợ \\
+    compile thành công & compiler tạo được artifact trong scope đó & live placement; tốc độ; chất lượng đầy đủ \\
+    EP được đăng ký & ứng dụng thấy provider & node nào provider nhận \\
+    session strict không fallback & graph không âm thầm rơi về CPU EP trong cấu hình đó & latency tốt hoặc mọi SoC hỗ trợ \\
+    profile/device trace & placement và thời gian của lần chạy đã đo & tính phổ quát ngoài device/version \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Mô hình chạy đúng trên CPU thì compiler NPU cũng chấp nhận.\par
+        \textbf{Đính chính:} Operator, dtype và shape còn phải phù hợp contract của compiler/backend đích.
+  \item \textbf{Hiểu nhầm:} Compile success bằng live NPU execution.\par
+        \textbf{Đính chính:} Compile chỉ tạo artifact; phải chứng minh artifact được nạp và thực thi trên HTP.
+  \item \textbf{Hiểu nhầm:} Provider xuất hiện trong danh sách nghĩa là mọi node được provider nhận.\par
+        \textbf{Đính chính:} Cần xem partition, profile hoặc cơ chế fail-fast để xác nhận coverage.
+  \item \textbf{Hiểu nhầm:} Filename chứa ``npu'', ``int8'' hoặc ``qnn'' chứng minh representation và placement.\par
+        \textbf{Đính chính:} Tên tệp không phải bằng chứng về byte bên trong hoặc nơi thực thi.
+  \item \textbf{Hiểu nhầm:} Context binary tự làm giảm latency của từng kernel.\par
+        \textbf{Đính chính:} Khi tương thích, nó chủ yếu giảm chi phí compile hoặc tạo session.
+  \item \textbf{Hiểu nhầm:} Dynamic shape và dynamic quantization là cùng một khái niệm.\par
+        \textbf{Đính chính:} Đây là hai chiều độc lập của graph và encoding.
+  \item \textbf{Hiểu nhầm:} Fallback có thể luôn bật mà không ảnh hưởng kết luận full placement.\par
+        \textbf{Đính chính:} Nếu mục tiêu là chứng minh full placement, cần fail-fast hoặc profile; fallback chức năng phải được bật có chủ ý.
+  \item \textbf{Hiểu nhầm:} Bảng tên operator được hỗ trợ là đủ cho mọi phiên bản.\par
+        \textbf{Đính chính:} Còn phải kiểm tra version/scope, dtype, rank, attribute, shape và encoding.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+\paragraph{Nguyên lý tổng quát.}
+Mọi accelerator đều có contract và chi phí data movement. Vì vậy phải đo end-to-end, kiểm tra partition và không đồng nhất model size với latency.
+
+\paragraph{Phát biểu chính thức trong phạm vi ONNX Runtime/QNN.}
+Trang QNN EP được truy cập ngày 2026-07-22 nói EP dùng Qualcomm AI Engine Direct/QNN SDK để xây QNN graph; tùy chọn backend \Code{htp} offload compute tới NPU. Trong tiểu mục chạy model bằng HTP/Python, trang nói HTP backend chỉ hỗ trợ model quantized; nhưng bảng provider option trên cùng trang cũng mô tả \Code{enable\_htp\_fp16\_precision} cho model float. Vì vậy giáo trình giới hạn phát biểu ``chỉ model quantized'' vào workflow quantized của tiểu mục đó, không nâng thành quy luật cho mọi đường HTP. Trang còn nói QNN EP không hỗ trợ model dynamic shape ở phần yêu cầu model, chỉ hỗ trợ một tập con operator, và \Code{session.disable\_cpu\_ep\_fallback=1} có thể buộc lỗi nếu graph không chạy hoàn toàn trên QNN HTP \cite{onnxRuntimeQnnEp}. Đây là claim của trang hiện hành, không phải cam kết cho mọi phiên bản cũ/mới hoặc mọi SoC.
+
+Trang EP Context Design hiện hành mô tả ONNX Runtime EP chuyển và compile model sang backend format; \Code{EPContext} có thể embed context hoặc tham chiếu file ngoài qua attribute, và runtime cần phát hiện mismatch driver/SDK khi nạp. Trang cũng ghi compile API rõ ràng được giới thiệu ở ONNX Runtime 1.22 \cite{onnxRuntimeEpContext}. Những phát biểu đó giải thích artifact, không chứng minh một context cụ thể đã chạy.
+
+Tài liệu Qualcomm QAIRT revision được trích trong bibliography xác nhận tên QAIRT và các họ backend/tool ở scope tài liệu đó \cite{qualcommQairtSdk}. Giáo trình không tạo bảng support operator từ những mô tả cấp cao này. Muốn khẳng định một cấu hình Qualcomm được hỗ trợ phải chỉ ra đúng SDK/backend version, SoC, operator, dtype, shape, attribute và encoding.
+
+\paragraph{Phạm vi evidence project.}
+Tài liệu project có thể chứng minh một artifact và một cấu hình đã compile, nạp hoặc chạy trên một thiết bị ở một thời điểm. Bằng chứng đó không được nâng thành support matrix Qualcomm. Chương này chỉ cung cấp khung phân loại, không nêu recipe hay số benchmark project.
+
+\section{Tóm tắt chương}
+Execution trên NPU là kết quả của nhiều lớp: graph, EP, compiler, backend, partition và artifact. Fallback có thể tạo transfer làm mất speedup; tổng latency phải cộng đúng boundary. Support là contract nhiều biến, không phải danh sách tên operator. QNN EP/HTP và EPContext có các ràng buộc chính thức theo scope tài liệu hiện hành, nhưng mọi claim deployment vẫn cần version, device và evidence live. Project evidence chỉ chứng minh phạm vi đã quan sát.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

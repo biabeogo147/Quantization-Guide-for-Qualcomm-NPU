@@ -1,0 +1,166 @@
+\chapter{Tính toán integer, accumulator và requantization}
+\label{chap:integer-inference}
+
+\section{Mục tiêu học tập}
+Người đọc sẽ theo dõi một dot product quantized từ mã input/weight đến accumulator rộng, bias và output; giải thích vì sao phải trừ zero-point; lượng tử hóa bias theo scale tích; tính requantization; ước lượng nguy cơ overflow; và bác bỏ hiểu nhầm rằng W8A8 (weight 8 bit, activation 8 bit) buộc mọi giá trị trung gian chỉ rộng tám bit. Ký hiệu cấu hình precision này được hệ thống hóa ở Chương~\ref{chap:qat-and-mixed-precision}.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:tensor-computation} đã giải thích MAC và accumulator. Chương~\ref{chap:linear-quantization} đã cung cấp quantization\slash dequantization. Chương~\ref{chap:range-and-granularity} đã cho thấy mỗi tensor hoặc channel có encoding riêng. Chương này dùng phép phân phối của nhân trên cộng và range bù hai.
+
+\section{Vấn đề cần giải quyết}
+Lưu weight và activation bằng tám bit mới chỉ giảm biểu diễn. Để tính đúng dot product, kernel phải loại zero-point, nhân các mã đã đặt lại gốc, cộng nhiều tích vào dtype rộng, đưa bias về cùng scale, rồi đổi tổng sang encoding output. Mỗi bước có range và rounding riêng. Bỏ một bước có thể tạo kết quả sai dù input và weight đã quantize đúng.
+
+\section{Khái niệm mới}
+\label{term:int32}\FirstTerm{int32}{INT32 (số nguyên có dấu 32 bit)} là dtype bù hai rộng 32 bit, có range $[-2^{31},2^{31}-1]$. Chương này dùng INT32 làm accumulator minh họa, không khẳng định mọi kernel đều dùng đúng dtype đó.
+\Term{accumulator}{Accumulator} giữ tổng của nhiều tích integer và thường rộng hơn operand.
+\label{term:bias-quantization}\FirstTerm{bias-quantization}{Bias quantization (lượng tử hóa bias)} biến bias float thành mã ở scale tích của input và weight.
+\label{term:requantization}\FirstTerm{requantization}{Requantization (lượng tử hóa lại)} đổi accumulator từ scale tích sang encoding output.
+\label{term:saturation-arithmetic}\FirstTerm{saturation-arithmetic}{Saturation arithmetic (số học bão hòa)} trả về biên gần nhất khi kết quả vượt range, thay vì quấn vòng sang phía đối diện.
+
+\section{Giải thích trực giác}
+Mã quantized giống tọa độ trên thước. Trước khi nhân, phải trừ zero-point để đưa tọa độ về độ lệch so với số $0$. Mỗi tích tám bit có thể cần khoảng 16 bit; tổng hàng trăm hoặc hàng nghìn tích cần rộng hơn nữa. Accumulator giữ tổng ở scale $s_xs_w$. Bias muốn cộng vào tổng phải được đổi sang cùng scale. Requantization cuối cùng giống đổi từ thước accumulator sang thước output. Hình~\ref{fig:integer-matmul-flow} trình bày đường đi đó.
+
+\input{figures/part1/integer-matmul-flow}
+
+\section{Giải thích toán học}
+\label{sym:input-code}\FirstSymbol{input-code}{q_x}, \label{sym:input-zero-point}\FirstSymbol{input-zero-point}{z_x} và \label{sym:input-scale}\FirstSymbol{input-scale}{s_x} lần lượt là mã input nguyên, zero-point nguyên và scale float dương. $q_x,z_x$ không thứ nguyên; $s_x$ có đơn vị input trên mã. Tương tự, \label{sym:weight-code}\FirstSymbol{weight-code}{q_w}, \label{sym:weight-zero-point}\FirstSymbol{weight-zero-point}{z_w} và \label{sym:weight-scale}\FirstSymbol{weight-scale}{s_w} mô tả weight; $s_w$ có đơn vị weight trên mã. Dequantization cho hai operand:
+\begin{equation}
+  x\approx s_x(q_x-z_x),\qquad
+  w\approx s_w(q_w-z_w).
+  \label{eq:integer-operands}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x,w\): giá trị thực của input và weight;
+  \item \(q_x,q_w\): mã nguyên của input và weight;
+  \item \(z_x,z_w\): zero-point tương ứng;
+  \item \(s_x,s_w\): scale dương, mang đơn vị của từng operand trên một mã.
+\end{itemize}
+\FormulaMeaning Trừ zero-point đặt lại gốc mã; nhân scale khôi phục đơn vị thực. Dấu xấp xỉ biểu thị sai số từ quantization trước đó.
+\FormulaConditions Kernel phải mở rộng dtype trước phép trừ nếu dtype gốc không đủ chứa hiệu.
+
+Với một dot product dài \label{sym:reduction-length}\FirstSymbol{reduction-length}{k}$\ge 0$ phần tử, accumulator được tính bằng:
+\begin{equation}
+  a_{\text{acc}}=\sum_{i=1}^{k}(q_{x,i}-z_x)(q_{w,i}-z_w).
+  \label{eq:integer-accumulator}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \label{sym:integer-accumulator}\FirstSymbol{integer-accumulator}{a_{\text{acc}}}: accumulator số nguyên, không thứ nguyên;
+  \item \(k\): số phần tử trong chiều reduction;
+  \item các ngoặc: mã input và weight sau khi trừ zero-point.
+\end{itemize}
+\FormulaMeaning Mỗi cặp mã đã đặt lại gốc được nhân rồi cộng vào accumulator.
+\FormulaConditions Accumulator phải đủ rộng để tránh overflow; với per-channel weight, công thức áp dụng riêng cho từng channel.
+
+Thay Công thức~\eqref{eq:integer-operands} vào dot product thực:
+\begin{align}
+  \sum_{i=1}^{k}x_iw_i
+  &\approx\sum_{i=1}^{k}s_x(q_{x,i}-z_x)s_w(q_{w,i}-z_w)\\
+  &=s_xs_w\sum_{i=1}^{k}(q_{x,i}-z_x)(q_{w,i}-z_w)\\
+  &=s_xs_w a_{\text{acc}}.
+  \label{eq:integer-dot-real}
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x_i,w_i\): phần tử thực của input và weight;
+  \item \(s_xs_w\): scale của miền accumulator;
+  \item \(a_{\text{acc}}\): tổng số nguyên từ Công thức~\eqref{eq:integer-accumulator}.
+\end{itemize}
+\FormulaMeaning Hai scale không phụ thuộc chỉ số được đưa ra ngoài tổng, nối accumulator số nguyên với dot product thực.
+\FormulaConditions Scale phải nhất quán với encoding operand; multiplier float hoặc fixed-point có thể tạo rounding ở bước sau.
+
+\label{sym:real-bias}\FirstSymbol{real-bias}{b_{\text{bias}}} là bias float có cùng đơn vị với output dot product. Để cộng bias trong miền accumulator, \label{sym:bias-code}\FirstSymbol{bias-code}{q_b} là mã INT32 không thứ nguyên:
+\begin{equation}
+  q_b=\operatorname{round}\!\left(\frac{b_{\text{bias}}}{s_xs_w}\right).
+  \label{eq:bias-quantization}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(q_b\): mã bias trong miền accumulator;
+  \item \(b_{\text{bias}}\): bias thực;
+  \item \(s_xs_w\): scale của accumulator.
+\end{itemize}
+\FormulaMeaning Phép chia đổi bias thành số bước accumulator; round đưa kết quả về mã nguyên.
+\FormulaConditions Zero-point bias được giả định bằng \(0\); mã bias phải nằm trong dtype accumulator.
+
+\label{sym:output-code}\FirstSymbol{output-code}{q_y}, \label{sym:output-scale}\FirstSymbol{output-scale}{s_y} và \label{sym:output-zero-point}\FirstSymbol{output-zero-point}{z_y} mô tả output; $q_y,z_y$ là mã nguyên không thứ nguyên, $s_y>0$ có đơn vị output trên mã. Đặt $s_y(q_y-z_y)\approx s_xs_w(a+q_b)$, rồi giải theo $q_y$:
+\begin{align}
+  q_y-z_y &\approx \frac{s_xs_w}{s_y}(a_{\text{acc}}+q_b),\\
+  q_y &=\operatorname{clip}\!\left(
+  \operatorname{round}\!\left(\frac{s_xs_w}{s_y}(a_{\text{acc}}+q_b)\right)+z_y,
+  q_{\min,y},q_{\max,y}\right).
+  \label{eq:requantization}
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(q_y,s_y,z_y\): mã, scale và zero-point output;
+  \item \(a_{\text{acc}}+q_b\): accumulator sau khi cộng bias;
+  \item \(q_{\min,y},q_{\max,y}\): hai biên mã output.
+\end{itemize}
+\FormulaMeaning Tỷ số scale đổi accumulator sang số bước output; round tạo mã; cộng zero-point dịch gốc; clip thực hiện saturation vào dtype output.
+\FormulaConditions \(s_y>0\). Rounding của multiplier/shift phải được tính; clipping output không sửa được overflow đã xảy ra trong accumulator.
+
+Để kiểm tra overflow bảo thủ, \label{sym:max-centered-input}\FirstSymbol{max-centered-input}{X_{\max}} và \label{sym:max-centered-weight}\FirstSymbol{max-centered-weight}{W_{\max}} là biên độ nguyên không âm lớn nhất của mã input/weight sau trừ zero-point. \label{sym:accumulator-bound}\FirstSymbol{accumulator-bound}{A_{\max}} là biên trên nguyên không âm cho độ lớn accumulator:
+\begin{equation}
+  |a_{\text{acc}}|\le A_{\max}=kX_{\max}W_{\max}.
+  \label{eq:accumulator-bound}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(A_{\max}\): cận trên bảo thủ cho độ lớn accumulator;
+  \item \(X_{\max},W_{\max}\): độ lớn mã input và weight lớn nhất sau khi trừ zero-point;
+  \item \(k\): số tích được cộng.
+\end{itemize}
+\FormulaMeaning Áp dụng \(|uv|\le|u||v|\) cho từng tích rồi cộng tối đa \(k\) tích.
+\FormulaConditions Bound có thể lỏng do các dấu triệt tiêu, nhưng dtype dùng để tích lũy và tính bound đều phải đủ rộng.
+
+\section{Ví dụ số cụ thể}
+Chọn input UINT8 $q_x=[130,126]$, $z_x=128$, $s_x=0.25$; weight INT8 $q_w=[3,5]$, $z_w=0$, $s_w=0.5$. Các scale không có đơn vị vật lý trong ví dụ. Sau khi đặt lại gốc, input là $[2,-2]$, weight là $[3,5]$. Accumulator:
+\[
+  a=(130-128)(3-0)+(126-128)(5-0)=2\times3+(-2)\times5=\ExampleIntegerCenteredDot.
+\]
+Với bias $b_{\text{bias}}=0.75$, scale accumulator $s_xs_w=0.25\times0.5=0.125$, nên $q_b=\operatorname{round}(0.75/0.125)=\ExampleIntegerBiasCode$. Tổng có bias là $a_{\text{acc}}+q_b=-4+6=\ExampleIntegerAccumulatorWithBias$, tương ứng giá trị thực $0.125\times2=\ExampleIntegerRealBeforeOutputQuantization$.
+
+Đặt output UINT8 với $s_y=0.1,z_y=128$. Số bước output là $0.25/0.1=2.5$; ties-to-even round thành $2$; cộng zero-point cho $q_y=\ExampleIntegerOutputCode$. Dequantization trả $\hat y=0.1(130-128)=\ExampleIntegerOutputReconstructed$, nên error cuối là $0.25-0.2=\ExampleIntegerOutputError$. Error này xuất hiện ở requantization dù accumulator và bias đều chính xác trong miền integer.
+
+Với $k=1\,000,X_{\max}=128,W_{\max}=127$, Công thức~\eqref{eq:accumulator-bound} cho $A_{\max}=1\,000\times128\times127=\num{\ExampleAccumulatorBoundOneThousand}$. Giá trị này nhỏ hơn INT32 maximum $\num{\ExampleIntThreeTwoMaximum}$, nên bound không dự báo overflow INT32 cho cấu hình đó. Kết luận chỉ áp dụng các biên đã giả định; tăng $k$, zero-point hoặc dtype operand phải tính lại.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dtype và scale trong ví dụ integer inference.}
+  \label{tab:integer-inference-example}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Đại lượng & Dtype & Scale & Vai trò \\
+    \midrule
+    $q_x$ & UINT8 & $0.25$ & activation input \\
+    $q_w$ & INT8 & $0.5$ & weight \\
+    $a,q_b$ & INT32 & $0.125$ & tích lũy và bias \\
+    $q_y$ & UINT8 & $0.1$ & output sau requantization \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} W8A8 có nghĩa mọi intermediate, kể cả accumulator, đều tám bit.\par
+        \textbf{Đính chính:} Ký hiệu này chỉ mô tả bit-width weight và activation.
+  \item \textbf{Hiểu nhầm:} INT8 nhân INT8 đủ để suy ra output INT8.\par
+        \textbf{Đính chính:} Bias, accumulator, multiplier và output encoding đều thuộc contract.
+  \item \textbf{Hiểu nhầm:} Có thể trừ zero-point sau phép nhân mà không đổi kết quả.\par
+        \textbf{Đính chính:} Zero-point phải được xử lý đúng trên từng operand theo phép khai triển.
+  \item \textbf{Hiểu nhầm:} Saturation ở output sửa được accumulator đã overflow.\par
+        \textbf{Đính chính:} Saturation chỉ ngăn mã output vượt miền; thông tin mất do overflow trước đó không thể khôi phục.
+  \item \textbf{Hiểu nhầm:} Có thể cộng bias float trực tiếp vào accumulator số nguyên.\par
+        \textbf{Đính chính:} Bias phải được đổi sang scale \(s_xs_w\) tương thích với accumulator.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Một backend phải hỗ trợ cả tổ hợp dtype input, weight, bias, accumulator và output, cùng granularity/axis của scale. Tên MatMul được hỗ trợ không tự chứng minh biến thể encoding cụ thể được hỗ trợ. Kernel có thể dùng multiplier và shift để xấp xỉ tỷ số requantization; độ chính xác và tốc độ phụ thuộc phần cứng. Chương này chỉ nêu cấu trúc tính toán tổng quát được mô tả trong các công trình integer-only \cite{jacob2018quantization,nagel2021whitepaper}; mọi claim Qualcomm cụ thể phải được xác minh theo phiên bản.
+
+\section{Tóm tắt chương}
+Integer inference đặt lại gốc các mã bằng zero-point, tích lũy tích vào dtype rộng, lượng tử hóa bias ở scale $s_xs_w$, rồi requantize sang scale/zero-point output. Rounding có thể xuất hiện ở bias và requantization; clipping chỉ bảo vệ range output; overflow accumulator phải được kiểm tra trước. Bit-width operand không mô tả toàn bộ pipeline số học.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

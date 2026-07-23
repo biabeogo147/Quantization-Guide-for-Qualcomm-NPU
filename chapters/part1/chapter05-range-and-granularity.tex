@@ -1,0 +1,169 @@
+\chapter{Chọn range, clipping, outlier và granularity}
+\label{chap:range-and-granularity}
+
+\section{Mục tiêu học tập}
+Người đọc sẽ giải thích được vì sao cùng dtype nhưng encoding khác nhau tạo chất lượng khác nhau; phân biệt symmetric với asymmetric và per-tensor với per-channel/per-axis; nhận ra tác động của outlier; tính MSE, MAE, cosine similarity và SQNR; đồng thời hiểu clipping là một đánh đổi cần đo, không phải thao tác luôn có lợi.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:linear-quantization} đã xây dựng scale, zero-point, quantization, dequantization và error. Chương~\ref{chap:tensor-computation} đã giải thích tensor, shape và axis. Chương này dùng tổng, bình phương, căn bậc hai và logarithm cơ số (10); từng phép sẽ được định nghĩa tại công thức sử dụng.
+
+\section{Vấn đề cần giải quyết}
+Với số mã cố định, khoảng thực càng rộng thì scale càng lớn và các mức càng thưa. Một giá trị rất lớn nhưng hiếm có thể làm hàng nghìn giá trị nhỏ dùng chung vài mã. Ngược lại, cắt giá trị lớn giúp vùng thường gặp chi tiết hơn nhưng cố ý làm mất phần vượt ngưỡng. Ta còn phải quyết định toàn tensor dùng một encoding hay chia tensor thành nhiều nhóm.
+
+\section{Khái niệm mới}
+\label{term:dynamic-range}\FirstTerm{dynamic-range}{Dynamic range (dải động)} là khoảng từ giá trị nhỏ nhất đến lớn nhất đang được xét.
+\label{term:symmetric-quantization}\FirstTerm{symmetric-quantization}{Symmetric quantization (lượng tử hóa đối xứng)} chọn khoảng thực đối xứng quanh (0), thường kết hợp zero-point bằng (0) cho dtype có dấu.
+\label{term:asymmetric-quantization}\FirstTerm{asymmetric-quantization}{Asymmetric quantization (lượng tử hóa bất đối xứng)} cho phép hai biên thực không đối xứng và zero-point khác (0).
+
+\label{term:granularity}\FirstTerm{granularity}{Quantization granularity (mức chi tiết lượng tử hóa)} là quy tắc xác định nhóm phần tử dùng chung một encoding.
+\label{term:per-tensor}\FirstTerm{per-tensor}{Per-tensor quantization (lượng tử hóa theo tensor)} dùng một encoding cho toàn tensor.
+\label{term:per-axis}\FirstTerm{per-axis}{Per-axis quantization (lượng tử hóa theo trục)} dùng một encoding cho mỗi lát dọc theo một axis đã chọn.
+\label{term:per-channel}\FirstTerm{per-channel}{Per-channel quantization (lượng tử hóa theo kênh)} là trường hợp per-axis trong đó các lát được hiểu là channel, chẳng hạn mỗi hàng output của weight matrix.
+
+\label{term:histogram}\FirstTerm{histogram}{Histogram (biểu đồ tần suất)} chia trục giá trị thành các khoảng nhỏ và đếm số phần tử trong mỗi khoảng.
+\label{term:outlier}\FirstTerm{outlier}{Outlier (giá trị ngoại lai)} là giá trị có độ lớn xa phần lớn phân bố.
+\label{term:clipping-threshold}\FirstTerm{clipping-threshold}{Clipping threshold (ngưỡng cắt)} là biên chủ động dùng để giới hạn dữ liệu trước khi tính encoding.
+
+\label{term:mse}\FirstTerm{mse}{Mean Squared Error (sai số bình phương trung bình, viết tắt là MSE)} lấy trung bình bình phương error.
+\label{term:mae}\FirstTerm{mae}{Mean Absolute Error (sai số tuyệt đối trung bình, viết tắt là MAE)} lấy trung bình trị tuyệt đối error.
+\label{term:cosine-similarity}\FirstTerm{cosine-similarity}{Cosine similarity (độ tương đồng cosin)} đo góc giữa hai vector, bỏ qua tỷ lệ độ dài chung.
+\label{term:sqnr}\FirstTerm{sqnr}{Signal-to-Quantization-Noise Ratio (tỷ số tín hiệu trên nhiễu lượng tử, viết tắt là SQNR)} so sánh năng lượng tensor gốc với năng lượng error.
+
+\section{Giải thích trực giác}
+Per-tensor giống dùng một thước cho mọi hàng. Nếu một hàng chứa số đến $8$, thước phải dài dù hàng khác chỉ nằm trong $[-1,1]$. Per-channel cấp thước riêng cho từng hàng: thước ngắn có vạch dày cho hàng nhỏ, thước dài cho hàng lớn. Đổi lại, runtime phải giữ nhiều scale và operator phải biết axis tương ứng. Hình~\ref{fig:range-outlier-comparison} cho thấy outlier kéo scale per-tensor từ $0.5$ lên $4$.
+
+\input{figures/part1/range-outlier-comparison}
+
+\section{Giải thích toán học}
+Với khoảng symmetric $[-\tau,\tau]$, \label{sym:clipping-threshold-symbol}\FirstSymbol{clipping-threshold-symbol}{\tau} là ngưỡng thực dương, dtype float và cùng đơn vị tensor. Nếu mã có biên đối xứng hữu dụng $[-Q,Q]$, $Q$ là số nguyên dương không thứ nguyên, scale là
+\begin{equation}
+  s_{\mathrm{sym}}=\frac{\tau}{Q}.
+  \label{eq:symmetric-scale}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(s_{\mathrm{sym}}\): scale symmetric dương;
+  \item \(\tau\): độ lớn cận thực, cùng đơn vị với tensor;
+  \item \(Q\): số bước mã dương từ \(0\) đến cận mã.
+\end{itemize}
+\FormulaMeaning Scale bằng độ lớn thực lớn nhất chia cho số bước mã dương.
+\FormulaConditions Cần \(\tau>0\) và \(Q>0\); quy ước dùng cặp biên mã nào phải theo công cụ/backend cụ thể.
+
+Asymmetric quantization dùng trực tiếp Công thức~\eqref{eq:affine-scale}--\eqref{eq:affine-zero-point}. Nó có thể sử dụng mã hiệu quả hơn khi dữ liệu chỉ dương, nhưng zero-point khác $0$ làm phép nhân integer có thêm phép trừ. Không thể kết luận phương pháp nào tốt hơn mà chưa đo dữ liệu và support backend \cite{nagel2021whitepaper,gholami2021survey}.
+
+Trong per-channel, \label{sym:channel-index}\FirstSymbol{channel-index}{c}$\in\{1,\ldots,C\}$ là chỉ số channel nguyên không thứ nguyên; $C$ là số channel nguyên dương. \label{sym:channel-scale}\FirstSymbol{channel-scale}{s_c} là scale float dương của channel $c$, có đơn vị tensor trên một mã:
+\begin{equation}
+  s_c=\frac{x_{\max,c}-x_{\min,c}}{q_{\max}-q_{\min}}.
+  \label{eq:per-channel-scale}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(s_c\): scale của channel \(c\);
+  \item \(x_{\min,c},x_{\max,c}\): hai biên thực quan sát trong channel \(c\);
+  \item \(q_{\min},q_{\max}\): hai biên mã dùng chung.
+\end{itemize}
+\FormulaMeaning Mỗi lát tự tính scale từ miền riêng nhưng dùng cùng số bước mã.
+\FormulaConditions Channel hằng cần quy ước scale riêng; axis phải khớp layout và operator/backend phải hỗ trợ encoding per-axis.
+
+Để đánh giá, \label{sym:sample-count}\FirstSymbol{sample-count}{N_{\text{metric}}} là số phần tử nguyên dương, đơn vị phần tử. Dùng $x_i$ và $\hat{x}_i$ làm phần tử thứ $i$ của tensor gốc và tái tạo, cùng dtype float và đơn vị. \label{sym:mse-symbol}\FirstSymbol{mse-symbol}{\mathrm{MSE}} là metric không âm:
+\begin{equation}
+  \mathrm{MSE}=\frac{1}{N_{\text{metric}}}\sum_{i=1}^{N_{\text{metric}}}(x_i-\hat{x}_i)^2.
+  \label{eq:mse}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathrm{MSE}\): sai số bình phương trung bình, có đơn vị bình phương của tensor;
+  \item \(x_i,\hat{x}_i\): phần tử gốc và tái tạo thứ \(i\);
+  \item \(N_{\text{metric}}\): số phần tử dùng để tính metric.
+\end{itemize}
+\FormulaMeaning Bình phương bỏ dấu và nhấn mạnh sai số lớn; phép chia lấy trung bình trên toàn bộ phần tử.
+\FormulaConditions Cần \(N_{\text{metric}}>0\); dtype tích lũy phải đủ rộng để tránh overflow khi bình phương và cộng.
+
+\label{sym:mae-symbol}\FirstSymbol{mae-symbol}{\mathrm{MAE}} là metric error tuyến tính:
+\begin{equation}
+  \mathrm{MAE}=\frac{1}{N_{\text{metric}}}\sum_{i=1}^{N_{\text{metric}}}|x_i-\hat{x}_i|.
+  \label{eq:mae}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathrm{MAE}\): sai số tuyệt đối trung bình, cùng đơn vị với tensor;
+  \item \(x_i,\hat{x}_i\): phần tử gốc và tái tạo thứ \(i\);
+  \item \(N_{\text{metric}}\): số phần tử dùng để tính metric.
+\end{itemize}
+\FormulaMeaning Trị tuyệt đối bỏ dấu nhưng tăng tuyến tính, nên MAE ít bị một sai số lớn chi phối hơn MSE.
+\FormulaConditions Cần \(N_{\text{metric}}>0\); chỉ so trực tiếp các tensor có cùng đại lượng và đơn vị.
+
+Xem hai tensor như vector, với dot product $\sum_i x_i\hat{x}_i$ và độ dài Euclid $\sqrt{\sum_i x_i^2}$. \label{sym:cosine-symbol}\FirstSymbol{cosine-symbol}{\mathrm{cosim}} là:
+\begin{equation}
+  \mathrm{cosim}=\frac{\sum_{i=1}^{N_{\text{metric}}}x_i\hat{x}_i}
+  {\sqrt{\sum_{i=1}^{N_{\text{metric}}}x_i^2}\sqrt{\sum_{i=1}^{N_{\text{metric}}}\hat{x}_i^2}}.
+  \label{eq:cosine-similarity}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathrm{cosim}\): cosine similarity, không thứ nguyên;
+  \item tử số: tích vô hướng giữa hai vector;
+  \item hai căn ở mẫu: chuẩn Euclid của vector gốc và vector tái tạo.
+\end{itemize}
+\FormulaMeaning Mẫu số chuẩn hóa độ lớn, nên metric chủ yếu đo mức hai vector cùng hướng.
+\FormulaConditions Công thức không xác định nếu một trong hai vector có chuẩn bằng \(0\).
+
+Cuối cùng, \label{sym:sqnr-symbol}\FirstSymbol{sqnr-symbol}{\mathrm{SQNR}_{\mathrm{dB}}} là:
+\begin{equation}
+  \mathrm{SQNR}_{\mathrm{dB}}=10\log_{10}\!\left(
+  \frac{\sum_{i=1}^{N_{\text{metric}}}x_i^2}{\sum_{i=1}^{N_{\text{metric}}}(x_i-\hat{x}_i)^2}
+  \right).
+  \label{eq:sqnr}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathrm{SQNR}_{\mathrm{dB}}\): tỷ số tín hiệu trên nhiễu lượng tử, đơn vị decibel;
+  \item tử số: tổng năng lượng tín hiệu;
+  \item mẫu số: tổng năng lượng sai số tái tạo.
+\end{itemize}
+\FormulaMeaning Tỷ số trong ngoặc không thứ nguyên; \(\log_{10}\) đổi tỷ số năng lượng sang decibel, và giá trị lớn hơn biểu thị nhiễu tương đối nhỏ hơn.
+\FormulaConditions Mẫu bằng \(0\) cho SQNR vô hạn khi tín hiệu khác \(0\); nếu cả tín hiệu và sai số đều bằng \(0\), metric không xác định.
+
+\section{Ví dụ số cụ thể}
+Xét weight có hai channel: channel nhỏ $[-1,1]$, channel lớn $[-8,8]$, dùng mã symmetric $[-2,2]$. Per-tensor phải phủ $[-8,8]$, nên $s=16/4=\ExampleOutlierPerTensorScale$. Hai giá trị $-1,1$ chia $4$ rồi round đều thành mã $0$, tái tạo thành $0$. Per-channel cho channel nhỏ $s_1=2/4=\ExampleOutlierSmallChannelScale$, nên $-1,1$ thành mã $-2,2$ và tái tạo đúng; channel lớn vẫn dùng scale $4$. Lợi ích này không miễn phí: có hai scale và backend phải hỗ trợ đúng axis.
+
+Để thấy clipping có thể giảm MSE, tạo $N_{\text{metric}}=41$ mẫu: mười giá trị $2$, mười giá trị $-2$, mười giá trị $1$, mười giá trị $-1$, và một outlier $8$. Với range $[-8,8]$, scale $4$ và ties-to-even, bốn mươi giá trị nhỏ tái tạo thành $0$, còn outlier tái tạo đúng. Tổng bình phương error là $20\times4+20\times1=100$, nên MSE $=100/41\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseNoClipping}$.
+
+Nếu chủ động clip tại $\tau=2$, scale là $1$. Bốn mươi giá trị nhỏ tái tạo đúng; outlier $8$ thành $2$, error $6$, bình phương $36$. MSE $=36/41\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseWithClipping}$, nhỏ hơn. Tuy nhiên giá trị cực trị đã bị mất. Ví dụ chỉ chứng minh ``có thể'', không chứng minh threshold $2$ tốt cho mọi tensor hoặc task.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Đánh đổi range trong tập 41 mẫu.}
+  \label{tab:outlier-clipping}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Cấu hình & scale & error outlier & MSE \\
+    \midrule
+    phủ $[-8,8]$ & \ExampleOutlierPerTensorScale & $0$ & $\frac{100}{41}\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseNoClipping}$ \\
+    clip $[-2,2]$ & $1$ & $6$ & $\frac{36}{41}\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseWithClipping}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Asymmetric luôn chính xác hơn symmetric.\par
+        \textbf{Đính chính:} Miền, phân bố dữ liệu và backend cùng quyết định cấu hình phù hợp.
+  \item \textbf{Hiểu nhầm:} Per-channel luôn dùng được nếu nó giảm sai số weight.\par
+        \textbf{Đính chính:} Operator đích còn phải hỗ trợ đúng axis, dtype và encoding.
+  \item \textbf{Hiểu nhầm:} Clipping giảm MSE thì chắc chắn cải thiện nhiệm vụ.\par
+        \textbf{Đính chính:} Task có thể xấu đi nếu outlier mang thông tin quan trọng.
+  \item \textbf{Hiểu nhầm:} Cosine similarity gần \(1\) bảo đảm MSE nhỏ.\par
+        \textbf{Đính chính:} Hai vector có thể cùng hướng nhưng khác độ lớn đáng kể.
+  \item \textbf{Hiểu nhầm:} Histogram calibration là phân bố tuyệt đối của production.\par
+        \textbf{Đính chính:} Histogram phụ thuộc số bin và dữ liệu đã quan sát.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Granularity là một phần của operator contract, không chỉ là lựa chọn thống kê. Per-axis đòi vector scale, axis nhất quán với layout và kernel hỗ trợ đúng dtype. Signedness và zero-point ảnh hưởng cách kernel trừ độ dịch. Vì thế, lựa chọn có metric tensor tốt nhất vẫn có thể không triển khai được hoặc không nhanh trên backend đích. Chương này không suy ra support matrix Qualcomm.
+
+\section{Tóm tắt chương}
+Range quyết định scale; outlier có thể làm thưa các mức ở vùng dày đặc. Symmetric và asymmetric khác cách đặt khoảng và zero-point. Per-tensor dùng một encoding; per-channel/per-axis đổi metadata lấy độ phân giải cục bộ. Clipping đánh đổi error ở ngoại lai cho error ở số đông. MSE, MAE, cosine similarity và SQNR nhìn sai số theo các góc khác nhau, nhưng metric tensor không thay thế metric task và kiểm tra backend.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

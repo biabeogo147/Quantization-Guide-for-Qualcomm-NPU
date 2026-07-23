@@ -1,0 +1,21 @@
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=11mm and 12mm,
+    op/.style={draw,rounded corners,align=center,minimum height=10mm,minimum width=30mm},
+    flow/.style={-{Latex},thick},
+    transfer/.style={font=\scriptsize,fill=white,inner sep=1.5pt}
+  ]
+    \node[op,fill=blue!8] (hostin) {host input};
+    \node[op,fill=green!11,right=of hostin] (npu1) {NPU partition\\operator A--C};
+    \node[op,fill=orange!13,right=of npu1] (cpu) {CPU fallback\\operator D};
+    \node[op,fill=green!11,below=of cpu] (npu2) {NPU partition\\operator E--F};
+    \node[op,fill=blue!8,left=of npu2] (hostout) {host output};
+    \draw[flow] (hostin)-- node[transfer,above]{host$\to$NPU} (npu1);
+    \draw[flow,red!70!black] (npu1)-- node[transfer,above]{NPU$\to$CPU} (cpu);
+    \draw[flow,red!70!black] (cpu)-- node[transfer,right]{CPU$\to$NPU} (npu2);
+    \draw[flow] (npu2)-- node[transfer,above]{NPU$\to$host} (hostout);
+  \end{tikzpicture}
+  \caption{Một operator fallback chia graph thành nhiều partition và tạo thêm hai biên truyền tensor.}
+  \label{fig:accelerator-partitioning}
+\end{figure}

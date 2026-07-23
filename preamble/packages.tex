@@ -1,0 +1,74 @@
+\usepackage{fontspec}
+\defaultfontfeatures{Ligatures=TeX,Scale=MatchLowercase}
+\setmainfont{Libertinus Serif}
+\setsansfont{Libertinus Sans}
+\setmonofont{Libertinus Mono}
+\usepackage{mathtools}
+\usepackage[warnings-off={mathtools-colon,mathtools-overbracket}]{unicode-math}
+\setmathfont{Libertinus Math}
+
+\usepackage[english,vietnamese]{babel}
+\usepackage{microtype}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+\usepackage{needspace}
+\usepackage{siunitx}
+\usepackage{etoolbox}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\graphicspath{{figures/part1/}}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,fit,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[autostyle=true]{csquotes}
+\DeclareQuoteStyle{vietnamese}
+  {\textquotedblleft}{\textquotedblright}
+  {\textquoteleft}{\textquoteright}
+\setquotestyle{vietnamese}
+\usepackage{xurl}
+\urlstyle{same}
+\usepackage[backend=biber,style=numeric,sorting=nyt]{biblatex}
+\DeclareLanguageMapping{vietnamese}{english}
+\DeclareFieldFormat{urldate}{\mkbibparens{#1}}
+\renewbibmacro*{urldate}{%
+  \iffieldundef{urlyear}
+    {}
+    {\setunit*{\addspace}%
+     \printtext[urldate]{%
+       truy cập ngày\space
+       \mbox{\mkdayzeros{\thefield{urlday}}/%
+       \mkmonthzeros{\thefield{urlmonth}}/%
+       \thefield{urlyear}}}}}
+\AtBeginBibliography{\RaggedRight\sloppy}
+\usepackage{hyperref}
+\usepackage{bookmark}
+
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=blue!45!black,
+  citecolor=green!35!black,
+  urlcolor=blue!55!black,
+  pdftitle={Quantization cho Qualcomm NPU},
+  pdfsubject={Nền tảng, phương pháp và quyết định triển khai},
+  pdfauthor={BKMeeting Research}
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true
+}

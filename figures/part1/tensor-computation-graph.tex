@@ -1,0 +1,23 @@
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=10mm and 12mm,
+    tensor/.style={draw,rounded corners,fill=blue!9,align=center,minimum width=22mm,minimum height=9mm},
+    op/.style={draw,circle,fill=orange!14,minimum size=9mm},
+    arrow/.style={-{Latex[length=2mm]},thick}
+  ]
+    \node[tensor] (x) {$\mathbf{x}$\\$3$ phần tử};
+    \node[tensor,above=of x] (w) {$\mathbf{W}$\\$2\times3$};
+    \node[op,right=of x] (mm) {$\times$};
+    \node[tensor,below=of mm] (b) {$\mathbf{b}$\\$2$ phần tử};
+    \node[op,right=of mm] (add) {$+$};
+    \node[tensor,right=of add] (y) {$\mathbf{y}$\\$2$ phần tử};
+    \draw[arrow] (x) -- (mm);
+    \draw[arrow] (w) -- (mm);
+    \draw[arrow] (mm) -- (add);
+    \draw[arrow] (b) -- (add);
+    \draw[arrow] (add) -- (y);
+  \end{tikzpicture}
+  \caption{Đồ thị tính toán của phép nhân ma trận--vector rồi cộng bias; cạnh mang tensor, nút tròn là operator.}
+  \label{fig:tensor-computation-graph}
+\end{figure}

@@ -1,0 +1,142 @@
+\chapter{PTQ, calibration, static và dynamic quantization}
+\label{chap:ptq-and-calibration}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể mô tả trọn vẹn quy trình lượng tử hóa một mô hình đã huấn luyện; phân biệt tập calibration với tập validation; giải thích observer thu dữ liệu gì; so sánh MinMax, Percentile và Entropy theo cùng tiêu chí; phân biệt static với dynamic quantization; và nhận ra QDQ với QOperator chỉ là hai cách biểu diễn graph. Người đọc cũng sẽ biết vì sao một encoding tốt trên tập calibration chưa phải là bằng chứng về chất lượng nhiệm vụ hoặc khả năng chạy trên NPU.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:linear-quantization} đã suy ra scale và zero-point từ một khoảng thực. Chương~\ref{chap:range-and-granularity} đã giải thích outlier, histogram và clipping threshold. Chương~\ref{chap:integer-inference} đã theo dõi phép tính integer qua accumulator và requantization. Chương này trả lời câu hỏi còn lại: khi activation thay đổi theo input, khoảng thực dùng để tính encoding được lấy từ đâu?
+
+\section{Vấn đề cần giải quyết}
+Weight đã cố định sau huấn luyện nên có thể quét toàn bộ giá trị để chọn range. Activation chỉ xuất hiện khi có input. Một câu nói nhỏ có thể tạo range khác một câu nói lớn; ảnh sạch có thể khác ảnh nhiễu. Nếu chờ đến lúc triển khai mới chọn range tùy ý, kết quả khó tái lập. Nếu chọn range từ vài input không đại diện, activation production có thể bị clipping. Ta cần một quy trình tách ba việc: thu thống kê đại diện, chốt encoding và đo chất lượng trên dữ liệu không dùng để chốt encoding.
+
+\section{Khái niệm mới}
+\label{term:ptq}\FirstTerm{ptq}{Post-Training Quantization (lượng tử hóa sau huấn luyện, viết tắt là PTQ)} là nhóm phương pháp lượng tử hóa một mô hình đã huấn luyện mà không cập nhật weight bằng một vòng huấn luyện mới. PTQ có thể vẫn chạy nhiều forward pass để thu thống kê; ``sau huấn luyện'' không có nghĩa là không cần dữ liệu.
+
+\label{term:calibration-dataset}\FirstTerm{calibration-dataset}{Calibration dataset (tập dữ liệu hiệu chuẩn)} là tập input đại diện dùng để quan sát activation và chọn encoding. Nhãn nhiệm vụ không bắt buộc cho việc thu min, max hoặc histogram, vì observer chỉ cần tensor đi qua graph.
+
+\label{term:validation-dataset}\FirstTerm{validation-dataset}{Validation dataset (tập dữ liệu kiểm định)} là tập dữ liệu tách biệt dùng để đo chất lượng nhiệm vụ sau khi cấu hình đã được chốt. Với bài toán phân loại, nhãn lớp là cần thiết; với nhận dạng tiếng nói, transcript tham chiếu là cần thiết. Một mẫu có thể về mặt kỹ thuật xuất hiện ở cả hai tập, nhưng làm vậy khiến quyết định tuning nhìn thấy dữ liệu đánh giá và làm bằng chứng yếu đi.
+
+\label{term:observer}\FirstTerm{observer}{Observer (bộ quan sát)} là thành phần ghi thống kê tensor trong các forward pass calibration. Observer không sửa weight và không tự bảo đảm range tốt; nó chỉ cung cấp dữ liệu như min/max hoặc histogram cho thuật toán chọn encoding.
+
+\label{term:minmax-calibration}\FirstTerm{minmax-calibration}{MinMax calibration (hiệu chuẩn MinMax)} chọn biên từ giá trị nhỏ nhất và lớn nhất đã quan sát. Cách này đơn giản và tránh clipping trên chính mẫu calibration, nhưng một outlier có thể kéo giãn scale.
+
+\label{term:percentile-calibration}\FirstTerm{percentile-calibration}{Percentile calibration (hiệu chuẩn theo phân vị)} chọn một hoặc hai biên từ phân vị của phân bố thực nghiệm. Nó chủ động bỏ một phần đuôi hiếm để dành nhiều mức mã hơn cho vùng dày đặc.
+
+\label{term:entropy-calibration}\FirstTerm{entropy-calibration}{Entropy calibration (hiệu chuẩn theo entropy)} thử các clipping threshold và so sánh phân bố tham chiếu với phân bố sau lượng tử hóa để chọn ngưỡng ít làm mất thông tin theo tiêu chí đã định. Một tiêu chí thường gặp là \label{term:kl-divergence}\FirstTerm{kl-divergence}{Kullback--Leibler divergence (độ phân kỳ Kullback--Leibler, viết tắt là KL)}, đại lượng đo mức mất thông tin khi dùng phân bố xấp xỉ thay phân bố tham chiếu. KL không đối xứng và không phải khoảng cách Euclid; tên ``entropy'' không đồng nghĩa thuật toán ở mọi công cụ giống hệt nhau.
+
+\label{term:static-quantization}\FirstTerm{static-quantization}{Static quantization (lượng tử hóa tĩnh)} chốt encoding activation trước inference từ calibration rồi tái sử dụng encoding đó cho các lượt chạy. \label{term:dynamic-quantization}\FirstTerm{dynamic-quantization}{Dynamic quantization (lượng tử hóa động)} tính encoding activation từ dữ liệu hiện tại trong lúc inference. Dynamic có thể thích ứng tốt hơn với range của từng lượt chạy nhưng phải trả thêm chi phí quan sát và tính tham số ở runtime.
+
+\label{term:qdq}\FirstTerm{qdq}{Quantize--DeQuantize (lượng tử hóa--giải lượng tử hóa, viết tắt là QDQ)} là cách biểu diễn tensor-oriented chèn \Code{QuantizeLinear} và \Code{DequantizeLinear} quanh tensor. \label{term:qoperator}\FirstTerm{qoperator}{Quantized Operator (operator lượng tử hóa, gọi là QOperator)} là cách biểu diễn operator-oriented dùng operator có ngữ nghĩa quantized riêng, chẳng hạn \Code{QLinearConv}. Tài liệu ONNX Runtime hiện hành mô tả cả hai dạng và ba phương pháp calibration MinMax, Entropy, Percentile trong phạm vi công cụ quantization của ONNX Runtime \cite{onnxRuntimeQuantization}.
+
+\section{Giải thích trực giác}
+Hãy xem calibration như đo một căn phòng trước khi mua tủ. Observer là thước đo; thuật toán calibration là quy tắc quyết định nên chừa bao nhiêu khoảng trống; encoding là kích thước chiếc tủ đã đặt. Validation không đo lại căn phòng để đổi tủ mà kiểm tra chiếc tủ có phục vụ nhu cầu thật hay không. Dùng dữ liệu ngẫu nhiên giống đo một căn phòng khác: pipeline vẫn chạy nhưng kích thước thu được không có giá trị chất lượng.
+
+Static quantization đặt một thước cố định ở cửa graph. Dynamic quantization làm lại thước cho mỗi nhóm input. Thước động có thể vừa dữ liệu hơn nhưng việc dựng thước cũng mất thời gian. Hình~\ref{fig:ptq-calibration-pipeline} cho thấy calibration và validation là hai nhánh có mục đích khác nhau.
+
+\input{figures/part1/ptq-calibration-pipeline}
+
+\section{Giải thích toán học}
+Gọi \label{sym:calibration-count}\FirstSymbol{calibration-count}{N_{\mathrm{cal}}} là tổng số phần tử activation scalar hữu hạn mà observer ghi nhận sau khi trải các tensor thành một dãy, thuộc tập số nguyên dương, dtype đếm không dấu, đơn vị là phần tử activation. Đại lượng này khác số input của calibration dataset: một input có thể tạo nhiều tensor và mỗi tensor có nhiều phần tử. Với tất cả phần tử activation quan sát được, MinMax lấy \Symbol{calibration-min}{x_{\min}} và \Symbol{calibration-max}{x_{\max}}:
+\begin{equation}
+  x_{\min}=\min_i x_i,\qquad x_{\max}=\max_i x_i.
+  \label{eq:calibration-minmax}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x_i\): activation hữu hạn thứ \(i\) đã quan sát;
+  \item \(x_{\min}\): giá trị nhỏ nhất trong tập calibration;
+  \item \(x_{\max}\): giá trị lớn nhất trong tập calibration.
+\end{itemize}
+\FormulaMeaning MinMax giữ lại hai cực trị của toàn bộ giá trị activation đã quan sát để xây miền calibration.
+\FormulaConditions Các giá trị phải hữu hạn; NaN cần bị từ chối hoặc xử lý theo quy tắc công bố, và miền hằng cần quy ước scale riêng.
+
+Để mô tả một phiên bản Percentile minh bạch, sắp $N_{\mathrm{cal}}$ giá trị theo thứ tự không giảm. Gọi \label{sym:percentile-level}\FirstSymbol{percentile-level}{p} là mức phân vị theo phần trăm, $0<p\le100$, dtype float và không thứ nguyên ngoài đơn vị phần trăm. Gọi \label{sym:percentile-rank}\FirstSymbol{percentile-rank}{r_p} là hạng một gốc, integer không thứ nguyên:
+\begin{equation}
+  r_p=\left\lceil \frac{p}{100}N_{\mathrm{cal}}\right\rceil.
+  \label{eq:nearest-rank}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(r_p\): hạng một gốc của phân vị;
+  \item \(p\): mức phân vị theo phần trăm;
+  \item \(N_{\mathrm{cal}}\): số giá trị calibration đã sắp.
+\end{itemize}
+\FormulaMeaning Chia \(p\) cho \(100\) đổi phần trăm thành tỷ lệ; nhân số mẫu cho vị trí thực; ceiling chọn hạng nguyên nhỏ nhất không thấp hơn vị trí đó.
+\FormulaConditions Cần \(0<p\le100\) và \(N_{\mathrm{cal}}>0\); đây là quy ước nearest-rank, không phải mọi phương pháp nội suy phân vị.
+
+Entropy/KL-based calibration thường bắt đầu từ histogram $P$ của activation, thử threshold, gộp các bin vào số mức lượng tử rồi mở rộng thành phân bố xấp xỉ $Q$. Với các bin có xác suất dương, tiêu chí khái niệm là tổng các phần $P$ nhân log của tỷ số $P/Q$; nếu $P$ dương nhưng $Q$ bằng không, giá trị phân kỳ trở nên vô hạn. Số bin, cách làm trơn zero, cách gộp và tập threshold ứng viên đều ảnh hưởng kết quả. Vì các chi tiết này phụ thuộc implementation, giáo trình không giả định rằng hai nút ``Entropy'' từ hai công cụ tạo cùng encoding.
+
+Với static quantization, quá trình calibration tạo một encoding cố định cho mỗi tensor hoặc nhóm tensor:
+\[
+  \{s,z,q_{\min},q_{\max}\}.
+\]
+Mỗi lượt inference dùng lại Công thức~\eqref{eq:affine-quantize}. Với dynamic quantization, một observer runtime lấy range của activation hiện tại, tính lại $s$ và $z$, rồi mới quantize. Không có quy tắc tổng quát rằng dynamic luôn chính xác hơn: một batch rất nhỏ có range bất ổn, còn rounding và clipping vẫn tồn tại. Không có quy tắc tổng quát rằng static luôn nhanh hơn: kết quả phụ thuộc kernel, việc fusion và chi phí data movement. ONNX Runtime ghi nhận dynamic có thêm chi phí tính tham số và phân biệt rõ tham số static được tính offline \cite{onnxRuntimeQuantization}.
+
+Trong QDQ, cặp operator biểu diễn về mặt toán học phép $\widetilde{x}=D(Q(x))$ sẽ được định nghĩa ở Chương~\ref{chap:qat-and-mixed-precision}. Tuy nhiên graph QDQ không tự chứng minh operator ở giữa chạy bằng integer: một runtime có thể nhận pattern, fuse nó, giữ float hoặc từ chối tùy provider. QOperator cũng không bảo đảm phần cứng đích nhận operator. Biểu diễn graph và placement là hai lớp bằng chứng khác nhau.
+
+\section{Ví dụ số cụ thể}
+Giả sử observer ghi năm activation dương $[0.1,0.2,0.4,0.8,4.0]$, không có đơn vị vật lý. MinMax quan sát được $x_{\min}=\ExampleCalibrationSampleMinimum$ và $x_{\max}=\ExampleCalibrationSampleMaximum$. Với mã unsigned bốn bit giản lược $q\in[0,15]$, encoding còn phải biểu diễn chính xác số $0$, nên khoảng thực dùng để tính tham số được mở từ cực trị quan sát $[0.1,4.0]$ thành $[0,4.0]$. Scale là
+\[
+  s_{\mathrm{MinMax}}
+  =\frac{4.0-0}{15-0}
+  \approx\pgfmathprintnumber[fixed,precision=4]{\ExampleCalibrationMinmaxScale}.
+\]
+Khoảng hiệu dụng khi $z=0$ đúng bằng $[0,4.0]$, nên không mẫu calibration nào bị clipping; bốn giá trị đầu vẫn chia sẻ một thước khá thưa vì outlier $4.0$.
+
+Với nearest-rank $p=80$ và $N_{\mathrm{cal}}=5$,
+\[
+  r_{80}=\left\lceil\frac{80}{100}\times5\right\rceil
+  =\ExampleCalibrationEightyPercentileRank,
+\]
+nên phân vị thứ 80 là phần tử thứ tư, $\ExampleCalibrationEightyPercentile$. Nếu chọn threshold dương $0.8$, encoding unsigned vẫn ghép thêm số $0$, tức dùng range $[0,0.8]$; scale trở thành
+\[
+  s_{80}=\frac{0.8-0}{15}\approx\pgfmathprintnumber[fixed,precision=4]{\ExampleCalibrationPercentileScale}.
+\]
+Khoảng hiệu dụng là $[0,0.8]$. Scale nhỏ hơn cho độ phân giải dày hơn trong vùng activation quan sát dày đặc, nhưng giá trị $4.0$ sẽ bị clipping. Đây là đánh đổi, không phải bằng chứng Percentile tốt hơn; phải đo metric nhiệm vụ trên validation set.
+
+Để thấy static khác dynamic, giả sử lượt inference kế tiếp chỉ tạo $[0.1,0.2,0.3]$. Static vẫn dùng maximum calibration $\ExampleCalibrationSampleMaximum$. Dynamic observer của lượt này lấy maximum $\ExampleDynamicSecondBatchMaximum$; với encoding unsigned cần biểu diễn chính xác số $0$, nó ghép cận dưới $0$ rồi tính encoding cho $[0,0.3]$. Dynamic dành nhiều mã hơn cho range nhỏ, nhưng phải quét activation và tính encoding trong lượt chạy. Một benchmark chỉ đo kernel MatMul mà bỏ bước quan sát sẽ không phản ánh đủ chi phí dynamic.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh các lựa chọn calibration trên cùng tiêu chí.}
+  \label{tab:calibration-method-comparison}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Phương pháp & Dữ liệu observer & Lợi thế & Rủi ro cần kiểm tra \\
+    \midrule
+    MinMax & hai cực trị & đơn giản; không clip mẫu đã thấy & outlier kéo giãn scale \\
+    Percentile & giá trị đã sắp hoặc histogram & kiểm soát phần đuôi bị bỏ & phụ thuộc quy ước phân vị \\
+    Entropy/KL & histogram và threshold ứng viên & xét sai lệch phân bố & phụ thuộc binning và làm trơn \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Calibration set phải có nhãn để tính encoding.\par
+        \textbf{Đính chính:} Calibration không cần nhãn, nhưng validation cần ground truth để đo chất lượng nhiệm vụ.
+  \item \textbf{Hiểu nhầm:} Cứ tăng số mẫu là calibration sẽ đại diện hơn.\par
+        \textbf{Đính chính:} Nhiều mẫu cùng điều kiện vẫn có thể bỏ sót noise, độ dài hoặc speaker quan trọng.
+  \item \textbf{Hiểu nhầm:} Random calibration chứng minh accuracy.\par
+        \textbf{Đính chính:} Dữ liệu ngẫu nhiên chỉ có thể hỗ trợ kiểm tra đường chạy kỹ thuật.
+  \item \textbf{Hiểu nhầm:} MinMax bảo đảm không clipping trên production.\par
+        \textbf{Đính chính:} Nó chỉ phủ các cực trị đã quan sát trong calibration set.
+  \item \textbf{Hiểu nhầm:} Percentile luôn tốt hơn MinMax.\par
+        \textbf{Đính chính:} Clipping một giá trị hiếm nhưng quan trọng có thể làm metric nhiệm vụ giảm mạnh.
+  \item \textbf{Hiểu nhầm:} Dynamic quantization chỉ là calibration tĩnh được chạy nhiều lần.\par
+        \textbf{Đính chính:} Encoding được tính trong runtime boundary, nên chi phí phải được benchmark cùng inference.
+  \item \textbf{Hiểu nhầm:} Graph QDQ chứng minh mọi operator chạy số nguyên trên NPU.\par
+        \textbf{Đính chính:} QDQ là cách biểu diễn; placement và kernel thực tế cần bằng chứng riêng.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Accelerator thường hưởng lợi khi encoding được biết trước để compiler chọn kernel và tối ưu graph, nhưng đây là nguyên lý thiết kế chứ không phải support claim cho mọi NPU. Một backend cụ thể có thể hỗ trợ static, dynamic, cả hai hoặc chỉ một tập operator/dtype. Vì vậy quyết định phải kiểm tra tài liệu đúng phiên bản và chạy placement test.
+
+Trong phạm vi ONNX Runtime, trang quantization hiện hành phân biệt static/dynamic và QDQ/QOperator như trên \cite{onnxRuntimeQuantization}. Điều đó không suy ra QNN HTP hỗ trợ mọi model do công cụ ONNX Runtime tạo. Chương~\ref{chap:accelerator-constraints} tách rõ graph validity, provider partition và live backend execution. Chương hiện tại không nêu số mẫu hoặc recipe cụ thể của project.
+
+\section{Tóm tắt chương}
+PTQ dùng mô hình đã huấn luyện và có thể cần calibration để chọn activation encoding. Observer thu thống kê; MinMax giữ cực trị đã thấy, Percentile bỏ một phần đuôi theo quy ước, còn Entropy/KL cân bằng sai lệch phân bố theo implementation. Static chốt encoding offline; dynamic tính encoding trong runtime. Calibration chọn tham số, validation đo chất lượng. QDQ và QOperator là biểu diễn graph, không phải bằng chứng placement.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

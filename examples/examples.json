@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "examples": [
+    {
+      "key": "affine-positive",
+      "formula": "affine_quantize",
+      "inputs": {
+        "value": "1.0",
+        "scale": "0.1",
+        "zero_point": 128
+      },
+      "expected": {
+        "value": 138
+      }
+    },
+    {
+      "key": "affine-negative",
+      "formula": "affine_quantize",
+      "inputs": {
+        "value": "-1.2",
+        "scale": "0.1",
+        "zero_point": 128
+      },
+      "expected": {
+        "value": 116
+      }
+    },
+    {
+      "key": "dequantization",
+      "formula": "affine_dequantize",
+      "inputs": {
+        "code": 138,
+        "scale": "0.1",
+        "zero_point": 128
+      },
+      "expected": {
+        "value": "1.0"
+      }
+    },
+    {
+      "key": "int32-accumulator",
+      "formula": "dot_product",
+      "inputs": {
+        "lhs": [2, -3, 4],
+        "rhs": [5, 2, -1]
+      },
+      "expected": {
+        "value": 0
+      }
+    },
+    {
+      "key": "requantization",
+      "formula": "requantize",
+      "inputs": {
+        "value": "2.5",
+        "scale": "0.5",
+        "zero_point": 0
+      },
+      "expected": {
+        "value": 5
+      }
+    },
+    {
+      "key": "model-size-fp32",
+      "formula": "model_size_bytes",
+      "inputs": {"parameter_count": 100000000, "bits_per_parameter": 32},
+      "expected": {"value": 400000000}
+    },
+    {
+      "key": "model-size-fp16",
+      "formula": "model_size_bytes",
+      "inputs": {"parameter_count": 100000000, "bits_per_parameter": 16},
+      "expected": {"value": 200000000}
+    },
+    {
+      "key": "model-size-int8",
+      "formula": "model_size_bytes",
+      "inputs": {"parameter_count": 100000000, "bits_per_parameter": 8},
+      "expected": {"value": 100000000}
+    },
+    {
+      "key": "uint8-maximum",
+      "formula": "integer_unsigned_max",
+      "inputs": {"bits": 8},
+      "expected": {"value": 255}
+    },
+    {
+      "key": "int8-minimum",
+      "formula": "signed_twos_complement_min",
+      "inputs": {"bits": 8},
+      "expected": {"value": -128}
+    },
+    {
+      "key": "int8-maximum",
+      "formula": "signed_twos_complement_max",
+      "inputs": {"bits": 8},
+      "expected": {"value": 127}
+    },
+    {
+      "key": "int16-minimum",
+      "formula": "signed_twos_complement_min",
+      "inputs": {"bits": 16},
+      "expected": {"value": -32768}
+    },
+    {
+      "key": "int16-maximum",
+      "formula": "signed_twos_complement_max",
+      "inputs": {"bits": 16},
+      "expected": {"value": 32767}
+    },
+    {
+      "key": "matrix-vector",
+      "formula": "matrix_vector",
+      "inputs": {"matrix": [[1, -2, 3], [0, 4, -1]], "vector": [2, 1, -1]},
+      "expected": {"value": [-3, 5]}
+    },
+    {
+      "key": "matrix-vector-macs",
+      "formula": "mac_count",
+      "inputs": {"output_elements": 2, "reduction_length": 3},
+      "expected": {"value": 6}
+    },
+    {
+      "key": "matrix-vector-row-macs",
+      "formula": "mac_count",
+      "inputs": {"output_elements": 1, "reduction_length": 3},
+      "expected": {"value": 3}
+    },
+    {
+      "key": "throughput-requests",
+      "formula": "throughput",
+      "inputs": {"completed_work": 250, "elapsed_time": "5"},
+      "expected": {"value": "50"}
+    },
+    {
+      "key": "latency-speedup",
+      "formula": "speedup",
+      "inputs": {"old_latency": "40", "new_latency": "25"},
+      "expected": {"value": "1.6"}
+    },
+    {
+      "key": "ties-even-two-five",
+      "formula": "ties_to_even_round",
+      "inputs": {"value": "2.5"},
+      "expected": {"value": 2}
+    },
+    {
+      "key": "ties-even-three-five",
+      "formula": "ties_to_even_round",
+      "inputs": {"value": "3.5"},
+      "expected": {"value": 4}
+    },
+    {
+      "key": "uniform-step",
+      "formula": "uniform_step",
+      "inputs": {"lower": "-1", "upper": "1", "levels": 5},
+      "expected": {"value": "0.5"}
+    },
+    {
+      "key": "twos-complement-positive-five-bits",
+      "formula": "two_complement_encode",
+      "inputs": {"value": 5, "bits": 8},
+      "expected": {"value": "00000101"}
+    },
+    {
+      "key": "twos-complement-negative-five-bits",
+      "formula": "two_complement_encode",
+      "inputs": {"value": -5, "bits": 8},
+      "expected": {"value": "11111011"}
+    },
+    {
+      "key": "twos-complement-positive-max-bits",
+      "formula": "two_complement_encode",
+      "inputs": {"value": 127, "bits": 8},
+      "expected": {"value": "01111111"}
+    },
+    {
+      "key": "twos-complement-all-ones-bits",
+      "formula": "two_complement_encode",
+      "inputs": {"value": -1, "bits": 8},
+      "expected": {"value": "11111111"}
+    },
+    {
+      "key": "twos-complement-all-ones-decoded",
+      "formula": "two_complement_decode",
+      "inputs": {"code": 255, "bits": 8},
+      "expected": {"value": -1}
+    },
+    {
+      "key": "affine-small-scale",
+      "formula": "affine_scale",
+      "inputs": {"real_min": "-1", "real_max": "1", "q_min": 0, "q_max": 4},
+      "expected": {"value": "0.5"}
+    },
+    {
+      "key": "affine-small-zero-point",
+      "formula": "affine_zero_point",
+      "inputs": {"real_min": "-1", "scale": "0.5", "q_min": 0},
+      "expected": {"value": 2}
+    },
+    {
+      "key": "affine-mid-code",
+      "formula": "affine_quantize_clipped",
+      "inputs": {"value": "0.6", "scale": "0.5", "zero_point": 2, "q_min": 0, "q_max": 4},
+      "expected": {"value": 3}
+    },
+    {
+      "key": "affine-mid-reconstructed",
+      "formula": "affine_dequantize",
+      "inputs": {"code": 3, "scale": "0.5", "zero_point": 2},
+      "expected": {"value": "0.5"}
+    },
+    {
+      "key": "affine-mid-error",
+      "formula": "quantization_error",
+      "inputs": {"original": "0.6", "reconstructed": "0.5"},
+      "expected": {"value": "0.1"}
+    },
+    {
+      "key": "affine-high-clipped-code",
+      "formula": "affine_quantize_clipped",
+      "inputs": {"value": "1.4", "scale": "0.5", "zero_point": 2, "q_min": 0, "q_max": 4},
+      "expected": {"value": 4}
+    },
+    {
+      "key": "affine-high-reconstructed",
+      "formula": "affine_dequantize",
+      "inputs": {"code": 4, "scale": "0.5", "zero_point": 2},
+      "expected": {"value": "1.0"}
+    },
+    {
+      "key": "affine-high-error",
+      "formula": "quantization_error",
+      "inputs": {"original": "1.4", "reconstructed": "1.0"},
+      "expected": {"value": "0.4"}
+    },
+    {
+      "key": "outlier-per-tensor-scale",
+      "formula": "affine_scale",
+      "inputs": {"real_min": "-8", "real_max": "8", "q_min": -2, "q_max": 2},
+      "expected": {"value": "4"}
+    },
+    {
+      "key": "outlier-small-channel-scale",
+      "formula": "affine_scale",
+      "inputs": {"real_min": "-1", "real_max": "1", "q_min": -2, "q_max": 2},
+      "expected": {"value": "0.5"}
+    },
+    {
+      "key": "outlier-mse-no-clipping",
+      "formula": "weighted_mse",
+      "inputs": {"squared_error_groups": [
+        {"squared_error": "4", "count": 20},
+        {"squared_error": "1", "count": 20},
+        {"squared_error": "0", "count": 1}
+      ]},
+      "expected": {"value": "2.439024390243902439024390244"}
+    },
+    {
+      "key": "outlier-mse-with-clipping",
+      "formula": "weighted_mse",
+      "inputs": {"squared_error_groups": [
+        {"squared_error": "0", "count": 40},
+        {"squared_error": "36", "count": 1}
+      ]},
+      "expected": {"value": "0.8780487804878048780487804878"}
+    },
+    {
+      "key": "integer-centered-dot",
+      "formula": "centered_dot_product",
+      "inputs": {"lhs": [130, 126], "lhs_zero_point": 128, "rhs": [3, 5], "rhs_zero_point": 0},
+      "expected": {"value": -4}
+    },
+    {
+      "key": "integer-bias-code",
+      "formula": "bias_quantize",
+      "inputs": {"bias": "0.75", "input_scale": "0.25", "weight_scale": "0.5"},
+      "expected": {"value": 6}
+    },
+    {
+      "key": "integer-accumulator-with-bias",
+      "formula": "dot_product",
+      "inputs": {"lhs": [-4, 6], "rhs": [1, 1]},
+      "expected": {"value": 2}
+    },
+    {
+      "key": "integer-real-before-output-quantization",
+      "formula": "affine_dequantize",
+      "inputs": {"code": 2, "scale": "0.125", "zero_point": 0},
+      "expected": {"value": "0.250"}
+    },
+    {
+      "key": "integer-output-code",
+      "formula": "requantize_accumulator",
+      "inputs": {"accumulator": 2, "input_scale": "0.25", "weight_scale": "0.5", "output_scale": "0.1", "output_zero_point": 128, "q_min": 0, "q_max": 255},
+      "expected": {"value": 130}
+    },
+    {
+      "key": "integer-output-reconstructed",
+      "formula": "affine_dequantize",
+      "inputs": {"code": 130, "scale": "0.1", "zero_point": 128},
+      "expected": {"value": "0.2"}
+    },
+    {
+      "key": "integer-output-error",
+      "formula": "quantization_error",
+      "inputs": {"original": "0.25", "reconstructed": "0.2"},
+      "expected": {"value": "0.05"}
+    },
+    {
+      "key": "accumulator-bound-one-thousand",
+      "formula": "accumulator_absolute_bound",
+      "inputs": {"length": 1000, "max_abs_lhs": 128, "max_abs_rhs": 127},
+      "expected": {"value": 16256000}
+    },
+    {
+      "key": "int32-maximum",
+      "formula": "signed_twos_complement_max",
+      "inputs": {"bits": 32},
+      "expected": {"value": 2147483647}
+    },
+    {
+      "key": "calibration-sample-minimum",
+      "formula": "sample_minimum",
+      "inputs": {"values": ["0.1", "0.2", "0.4", "0.8", "4.0"]},
+      "expected": {"value": "0.1"}
+    },
+    {
+      "key": "calibration-sample-maximum",
+      "formula": "sample_maximum",
+      "inputs": {"values": ["0.1", "0.2", "0.4", "0.8", "4.0"]},
+      "expected": {"value": "4.0"}
+    },
+    {
+      "key": "calibration-eighty-percentile",
+      "formula": "nearest_rank_percentile",
+      "inputs": {
+        "values": ["0.1", "0.2", "0.4", "0.8", "4.0"],
+        "percentile": "80"
+      },
+      "expected": {"value": "0.8"}
+    },
+    {
+      "key": "calibration-eighty-percentile-rank",
+      "formula": "nearest_rank_index",
+      "inputs": {"sample_count": 5, "percentile": "80"},
+      "expected": {"value": 4}
+    },
+    {
+      "key": "calibration-minmax-scale",
+      "formula": "affine_scale",
+      "inputs": {"real_min": "0", "real_max": "4.0", "q_min": 0, "q_max": 15},
+      "expected": {"value": "0.2666666666666666666666666667"}
+    },
+    {
+      "key": "calibration-percentile-scale",
+      "formula": "affine_scale",
+      "inputs": {"real_min": "0", "real_max": "0.8", "q_min": 0, "q_max": 15},
+      "expected": {"value": "0.05333333333333333333333333333"}
+    },
+    {
+      "key": "dynamic-second-batch-maximum",
+      "formula": "sample_maximum",
+      "inputs": {"values": ["0.1", "0.2", "0.3"]},
+      "expected": {"value": "0.3"}
+    },
+    {
+      "key": "fake-quant-input-code",
+      "formula": "affine_quantize_clipped",
+      "inputs": {"value": "0.26", "scale": "0.1", "zero_point": 0, "q_min": -8, "q_max": 7},
+      "expected": {"value": 3}
+    },
+    {
+      "key": "fake-quant-input-reconstructed",
+      "formula": "affine_dequantize",
+      "inputs": {"code": 3, "scale": "0.1", "zero_point": 0},
+      "expected": {"value": "0.3"}
+    },
+    {
+      "key": "fake-quant-input-error",
+      "formula": "quantization_error",
+      "inputs": {"original": "0.26", "reconstructed": "0.3"},
+      "expected": {"value": "-0.04"}
+    },
+    {
+      "key": "partitioned-total-latency",
+      "formula": "total_latency",
+      "inputs": {
+        "setup": "2",
+        "partitions": ["2", "3", "2"],
+        "transfers": ["1.5", "1.5"]
+      },
+      "expected": {"value": "12.0"}
+    },
+    {
+      "key": "all-accelerator-total-latency",
+      "formula": "total_latency",
+      "inputs": {"setup": "2", "partitions": ["5"], "transfers": []},
+      "expected": {"value": "7"}
+    },
+    {
+      "key": "partitioned-speedup-over-cpu",
+      "formula": "speedup",
+      "inputs": {"old_latency": "24", "new_latency": "12"},
+      "expected": {"value": "2"}
+    },
+    {
+      "key": "asr-one-second-samples",
+      "formula": "audio_sample_count",
+      "inputs": {"sample_rate": 16000, "duration_seconds": "1.0"},
+      "expected": {"value": 16000}
+    },
+    {
+      "key": "asr-one-second-frames",
+      "formula": "frame_count",
+      "inputs": {"sample_count": 16000, "frame_length": 400, "frame_hop": 160},
+      "expected": {"value": 98}
+    },
+    {
+      "key": "asr-wer",
+      "formula": "edit_error_rate",
+      "inputs": {"substitutions": 1, "deletions": 1, "insertions": 1, "reference_units": 10},
+      "expected": {"value": "0.3"}
+    },
+    {
+      "key": "asr-rtf",
+      "formula": "real_time_factor",
+      "inputs": {"processing_seconds": "2.4", "audio_seconds": "6.0"},
+      "expected": {"value": "0.4"}
+    },
+    {
+      "key": "evaluation-speedup",
+      "formula": "speedup",
+      "inputs": {"old_latency": "40", "new_latency": "25"},
+      "expected": {"value": "1.6"}
+    },
+    {
+      "key": "evaluation-latency-reduction",
+      "formula": "percent_reduction",
+      "inputs": {"old_value": "40", "new_value": "25"},
+      "expected": {"value": "37.5"}
+    },
+    {
+      "key": "evaluation-amortized-latency",
+      "formula": "amortized_latency",
+      "inputs": {"startup": "120", "steady_per_run": "8", "run_count": 20},
+      "expected": {"value": "14"}
+    },
+    {
+      "key": "evaluation-pninetyfive-rank",
+      "formula": "nearest_rank_index",
+      "inputs": {"sample_count": 20, "percentile": "95"},
+      "expected": {"value": 19}
+    },
+    {
+      "key": "evaluation-pninetyfive-value",
+      "formula": "nearest_rank_percentile",
+      "inputs": {
+        "values": ["7.2", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "9.0", "10.5", "15.0"],
+        "percentile": "95"
+      },
+      "expected": {"value": "10.5"}
+    }
+  ]
+}

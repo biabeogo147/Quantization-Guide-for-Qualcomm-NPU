@@ -1,0 +1,207 @@
+\chapter{Đánh giá và quyết định triển khai}
+\label{chap:evaluation-and-decision}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể xây một chuỗi bằng chứng từ baseline float đến artifact chạy trên thiết bị; phân biệt parity với chất lượng nhiệm vụ; tính speedup, phần trăm giảm và startup được khấu hao; tính p50, p95, p99 bằng nearest-rank; thiết kế protocol có warm-up và nhiều lần đo; ghi provenance, checksum, runtime version và placement; đọc bảng benchmark mà không trộn boundary; đặt acceptance gate; và chọn bước tiếp theo theo cây quyết định PTQ $\rightarrow$ cải thiện calibration $\rightarrow$ W8A16 $\rightarrow$ sensitivity $\rightarrow$ QAT.
+
+Mục tiêu không phải tìm một con số duy nhất để ``chứng minh NPU nhanh''. Mục tiêu là tạo hồ sơ có thể kiểm tra lại: artifact nào, input nào, provider nào, boundary nào, chất lượng nào và điều kiện nào cho phép promote.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:inference-motivation} đã phân biệt latency, throughput và speedup. Chương~\ref{chap:ptq-and-calibration} đã tách calibration khỏi validation. Chương~\ref{chap:qat-and-mixed-precision} đã giới thiệu sensitivity và W8A16. Chương~\ref{chap:accelerator-constraints} đã giải thích partition, fallback, EPContext và strict placement. Chương~\ref{chap:asr-quantization} đã định nghĩa WER, CER và RTF. Chương cuối này ghép các metric và bằng chứng đó thành một quy trình quyết định.
+
+\section{Vấn đề cần giải quyết}
+Một model quantized có thể nhỏ hơn nhưng WER xấu hơn. Một artifact có thể compile nhưng runtime fallback. Một lần chạy NPU có thể nhanh nhưng dùng input khác baseline. Exact output có thể khác mà WER vẫn giữ nguyên; ngược lại, 99 trong 100 câu giống hệt chưa nói lỗi còn lại có chấp nhận được hay không. Nếu chỉ giữ số trung bình, một số chunk rất chậm có thể bị che khuất. Nếu bỏ startup ở một cấu hình nhưng tính startup ở cấu hình kia, speedup không còn ý nghĩa.
+
+Do đó, đánh giá phải khóa bốn lớp: identity của artifact, correctness của output, placement thật lúc chạy và performance theo cùng boundary. Mỗi lớp trả lời một câu hỏi khác nhau. Thiếu một lớp không thể được bù bằng việc lặp lại lớp khác nhiều lần. Hình~\ref{fig:evidence-layers} trình bày chuỗi bằng chứng; các lớp phía trên phụ thuộc lớp phía dưới nhưng không thay thế nhau.
+
+\input{figures/part1/evidence-layers}
+
+\section{Khái niệm mới}
+\label{term:baseline}\FirstTerm{baseline}{Baseline (cấu hình chuẩn đối chiếu)} là model, artifact, input, preprocessing, runtime, thiết bị và protocol được khóa làm mốc. ``FP32 CPU'' chỉ là baseline hợp lệ khi các chi tiết còn lại cũng được ghi.
+
+\label{term:parity}\FirstTerm{parity}{Parity (tính tương đương)} là mức hai cấu hình đáp ứng cùng một contract output hoặc metric đã công bố. \label{term:exact-parity}\FirstTerm{exact-parity}{Exact parity (tính tương đương chính xác)} yêu cầu output giống hệt theo quy tắc so sánh: byte, tensor, token ID hoặc chuỗi sau normalization. \label{term:task-quality}\FirstTerm{task-quality}{Task quality (chất lượng nhiệm vụ)} là mức đáp ứng mục tiêu ứng dụng, chẳng hạn WER/CER trên tập validation. Parity trả lời ``gần baseline đến đâu''; task quality trả lời ``có đủ tốt cho người dùng hay không''.
+
+\label{term:debugging}\FirstTerm{debugging}{Debugging (gỡ lỗi)} là quá trình thu hẹp nguyên nhân bằng các đối chứng có kiểm soát. Trong quantization, ta có thể giữ một layer ở precision cao hơn, so tensor float/quantized, đổi calibration method hoặc tắt fallback để phân biệt lỗi encoding với lỗi placement.
+
+\label{term:latency-percentile}\FirstTerm{latency-percentile}{Latency percentile (phân vị độ trễ)} là giá trị mà một tỷ lệ đã chọn của các mẫu không vượt quá theo estimator đã công bố. \label{term:p50}\FirstTerm{p50}{50th percentile (phân vị thứ 50, viết tắt là p50)} mô tả trung tâm; \label{term:p95}\FirstTerm{p95}{95th percentile (phân vị thứ 95, viết tắt là p95)} và \label{term:p99}\FirstTerm{p99}{99th percentile (phân vị thứ 99, viết tắt là p99)} mô tả phần đuôi. Tên p95 chưa đủ; phải nêu nearest-rank hay estimator khác.
+
+\label{term:warm-up}\FirstTerm{warm-up}{Warm-up (chạy làm nóng)} là các lượt chuẩn bị cache, kernel, allocator hoặc trạng thái runtime trước giai đoạn đo ổn định. \label{term:startup-latency}\FirstTerm{startup-latency}{Startup latency (độ trễ khởi tạo)} là thời gian tạo session, nạp artifact và chuẩn bị backend trước inference đầu tiên. \label{term:steady-state-latency}\FirstTerm{steady-state-latency}{Steady-state latency (độ trễ trạng thái ổn định)} là chi phí lặp lại sau khi xử lý startup và warm-up theo protocol.
+
+\label{term:peak-memory}\FirstTerm{peak-memory}{Peak memory (bộ nhớ đỉnh)} là mức bộ nhớ lớn nhất trong boundary đo. \label{term:provider-coverage}\FirstTerm{provider-coverage}{Provider coverage (mức bao phủ của trình cung cấp thực thi)} là tỷ lệ hoặc danh sách node/partition thực sự được provider mục tiêu nhận. Coverage phải đi kèm log/profile hoặc chế độ strict; chỉ đăng ký provider không chứng minh placement.
+
+\label{term:provenance}\FirstTerm{provenance}{Provenance (nguồn gốc artifact)} là bản ghi nối source, recipe, dữ liệu, toolchain, artifact và kết quả kiểm định. \label{term:checksum}\FirstTerm{checksum}{Checksum (mã kiểm toàn vẹn)} là giá trị băm nhận diện nội dung byte của tệp; SHA-256 là một ví dụ, nhưng thuật toán phải được ghi. Checksum xác nhận identity, không xác nhận chất lượng hoặc an toàn.
+
+\label{term:acceptance-gate}\FirstTerm{acceptance-gate}{Acceptance gate (cổng chấp nhận)} là tập điều kiện định lượng phải đạt trước khi artifact được đi tiếp. Một acceptance gate có thể đồng thời yêu cầu WER không tăng quá ngưỡng suy giảm cho phép, strict provider placement đạt, p95 dưới giới hạn, peak memory trong ngân sách và mọi checksum khớp.
+
+\section{Giải thích trực giác}
+Hãy xem quá trình đánh giá như kiểm định một cây cầu. Bản vẽ đúng tương ứng graph đúng; vật liệu có mã lô tương ứng checksum; kiểm tra tải tương ứng task quality; camera xác nhận xe thật đi qua cầu tương ứng provider placement; thời gian qua cầu tương ứng latency. Không thể dùng mã lô vật liệu để kết luận xe đã đi đúng tuyến, cũng không thể dùng một lượt xe nhanh để kết luận cầu chịu tải lâu dài.
+
+Baseline là vạch xuất phát sơn cố định. Khi thay model, input, thiết bị hoặc boundary, vạch đã dịch chuyển và tỷ số tốc độ không còn là cùng cuộc đua. Warm-up giống vòng chạy thử; startup giống thời gian mở đường đua. Nếu ứng dụng mở session một lần rồi chạy hàng nghìn lượt, startup được chia nhỏ. Nếu ứng dụng mở session cho mỗi utterance, startup là phần lớn trải nghiệm và không được bỏ.
+
+Phân vị sắp mọi latency từ nhanh đến chậm. p50 nhìn giữa hàng; p95 và p99 nhìn gần cuối. Chúng không nói nguyên nhân outlier, nhưng chỉ ra rằng average có thể chưa đủ. Provenance ghim từng số vào đúng artifact và protocol. Acceptance gate biến quyết định từ ``có vẻ nhanh'' thành một phép kiểm có đầu vào và ngưỡng rõ ràng.
+
+\section{Giải thích toán học}
+\subsection{Speedup và phần trăm giảm}
+Gọi \label{sym:baseline-latency}\FirstSymbol{baseline-latency}{T_{\mathrm{base}}} là latency baseline và \label{sym:optimized-latency}\FirstSymbol{optimized-latency}{T_{\mathrm{opt}}} là latency cấu hình mới. Cả hai là số thực dương, thường lưu float64, đo bằng cùng đơn vị mili giây và cùng boundary. Hệ số \Symbol{speedup}{\rho} đã được định nghĩa ở Chương~\ref{chap:inference-motivation}:
+\begin{equation}
+ \rho=\frac{T_{\mathrm{base}}}{T_{\mathrm{opt}}}.
+ \label{eq:evaluation-speedup}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\rho\): hệ số tăng tốc không thứ nguyên;
+  \item \(T_{\mathrm{base}}\): độ trễ baseline;
+  \item \(T_{\mathrm{opt}}\): độ trễ cấu hình mới, cùng đơn vị và boundary.
+\end{itemize}
+\FormulaMeaning \(\rho>1\) nghĩa là cấu hình mới nhanh hơn; \(\rho=1\) không đổi; \(\rho<1\) chậm hơn.
+\FormulaConditions \(T_{\mathrm{opt}}>0\), và hai độ trễ phải được tính từ cùng estimator và protocol.
+
+\label{sym:percent-reduction}\FirstSymbol{percent-reduction}{R_{\downarrow}} là phần trăm giảm:
+\begin{equation}
+ R_{\downarrow}=100\,\frac{T_{\mathrm{base}}-T_{\mathrm{opt}}}
+                         {T_{\mathrm{base}}}.
+ \label{eq:percent-reduction}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(R_{\downarrow}\): phần trăm giảm;
+  \item \(T_{\mathrm{base}}-T_{\mathrm{opt}}\): lượng độ trễ giảm;
+  \item \(T_{\mathrm{base}}\): mốc chuẩn hóa.
+\end{itemize}
+\FormulaMeaning Hiệu ở tử số đo lượng giảm; chia baseline tạo tỷ lệ; nhân \(100\) đổi sang phần trăm.
+\FormulaConditions \(T_{\mathrm{base}}>0\); giá trị âm biểu thị tăng thay vì giảm, và hai metric phải có cùng boundary.
+
+\subsection{Khấu hao startup}
+Gọi \label{sym:startup-cost}\FirstSymbol{startup-cost}{T_{\mathrm{start}}} là startup latency không âm; \label{sym:steady-cost}\FirstSymbol{steady-cost}{T_{\mathrm{steady}}} là steady-state latency mỗi lượt không âm; \label{sym:run-count}\FirstSymbol{run-count}{K_{\text{run}}} là số lượt integer dương chia sẻ một lần startup. \label{sym:amortized-latency}\FirstSymbol{amortized-latency}{T_{\mathrm{amort}}} là latency trung bình mỗi lượt sau khi phân bổ startup:
+\begin{equation}
+ T_{\mathrm{amort}}=\frac{T_{\mathrm{start}}}{K_{\text{run}}}+T_{\mathrm{steady}}.
+ \label{eq:amortized-latency}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(T_{\mathrm{amort}}\): độ trễ trung bình mỗi lượt sau khấu hao;
+  \item \(T_{\mathrm{start}}\): chi phí startup dùng chung;
+  \item \(T_{\mathrm{steady}}\): chi phí ổn định mỗi lượt;
+  \item \(K_{\text{run}}\): số lượt chia sẻ một lần startup.
+\end{itemize}
+\FormulaMeaning Tổng thời gian \(T_{\mathrm{start}}+K_{\text{run}}T_{\mathrm{steady}}\) được chia đều cho \(K_{\text{run}}\) lượt.
+\FormulaConditions \(K_{\text{run}}>0\), các đại lượng thời gian cùng đơn vị và các lượt có steady cost tương đương.
+
+\subsection{Nearest-rank percentile}
+Giả sử có \label{sym:benchmark-count}\FirstSymbol{benchmark-count}{N_b} mẫu latency, integer dương. Sau khi sắp tăng dần, \label{sym:ordered-latency}\FirstSymbol{ordered-latency}{t_{(i)}} là mẫu nhỏ thứ $i$, số thực không âm đo bằng mili giây. Dùng mức phân vị \Symbol{percentile-level}{p} đã định nghĩa ở Chương~\ref{chap:ptq-and-calibration}, với $0<p\le100$. \label{sym:percentile-latency}\FirstSymbol{percentile-latency}{t_p} là latency tại phân vị $p$. Nearest-rank chọn hạng
+\begin{align}
+ \Symbol{percentile-rank}{r_p}
+   &=\left\lceil\frac{pN_b}{100}\right\rceil,
+ \label{eq:benchmark-nearest-rank}\\
+ t_p&=t_{(r_p)}.
+ \label{eq:benchmark-percentile-value}
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(r_p\): hạng một gốc của phân vị \(p\);
+  \item \(N_b\): số mẫu latency đã sắp;
+  \item \(t_{(r_p)}\): mẫu có hạng \(r_p\), cũng là giá trị phân vị \(t_p\).
+\end{itemize}
+\FormulaMeaning Ceiling chọn hạng nguyên nhỏ nhất không thấp hơn vị trí phần trăm; nearest-rank không nội suy giữa hai mẫu.
+\FormulaConditions Cần \(0<p\le100\), \(N_b>0\), cùng estimator và cùng quy tắc warm-up cho mọi cấu hình.
+
+\subsection{Quan hệ giữa các contract chất lượng}
+Exact parity cho tensor có thể viết như một mệnh đề $\mathbf{y}_{\mathrm{new}}=\mathbf{y}_{\mathrm{base}}$ theo dtype và quy tắc so sánh. WER parity lại có thể chỉ yêu cầu $\mathrm{WER}_{\mathrm{new}}-\mathrm{WER}_{\mathrm{base}}\le\delta$ với ngưỡng $\delta$ đã phê duyệt. Task accuracy có thể đặt ngưỡng tuyệt đối $\mathrm{WER}_{\mathrm{new}}\le\tau$. Ba mệnh đề không tương đương: hai transcript khác nhau có thể cùng WER; hai output token khác nhưng chuẩn hóa thành cùng transcript; hoặc exact parity với một baseline vốn chưa đạt chất lượng ứng dụng. Vì vậy gate phải nêu contract nào được dùng.
+
+\section{Ví dụ số cụ thể}
+\subsection{Cùng boundary latency}
+Baseline có latency $T_{\mathrm{base}}=40$ ms; cấu hình strict NPU có $T_{\mathrm{opt}}=25$ ms trên cùng input và boundary. Speedup là
+\[
+ \rho=\frac{40}{25}=\ExampleEvaluationSpeedup.
+\]
+Phần trăm giảm là
+\[
+ R_{\downarrow}=100\frac{40-25}{40}=\ExampleEvaluationLatencyReduction\%.
+\]
+Hai con số mô tả cùng thay đổi theo hai cách. Không được viết ``nhanh hơn 37.5 lần''; $37.5$ là phần trăm giảm, còn hệ số là $1.6\times$.
+
+Giả sử cấu hình mới có startup $T_{\mathrm{start}}=120$ ms, steady latency $T_{\mathrm{steady}}=8$ ms và session xử lý $K_{\text{run}}=20$ lượt:
+\[
+ T_{\mathrm{amort}}=\frac{120}{20}+8
+ =6+8=\ExampleEvaluationAmortizedLatency\ \text{ms/lượt}.
+\]
+Nếu chỉ báo cáo 8 ms, trải nghiệm của workload 20 lượt bị đánh giá quá lạc quan. Nếu workload có hàng nghìn lượt, cần thay đúng $K_{\text{run}}$ của ứng dụng chứ không giữ 20 tùy ý.
+
+\subsection{p95 nearest-rank}
+Có 20 latency đã sắp tăng dần, đơn vị ms:
+\[
+\begin{split}
+&7.2,7.4,7.5,7.6,7.7,7.8,7.9,8.0,8.1,8.2,\\
+&8.3,8.4,8.5,8.6,8.7,8.8,8.9,9.0,10.5,15.0.
+\end{split}
+\]
+Với $p=95$:
+\[
+ r_{95}=\left\lceil\frac{95\times20}{100}\right\rceil
+ =\ExampleEvaluationPninetyfiveRank,
+ \qquad
+ t_{95}=t_{(19)}=\ExampleEvaluationPninetyfiveValue\ \text{ms}.
+\]
+Maximum 15.0 ms không phải p95 theo estimator này, nhưng vẫn cần điều tra nếu acceptance gate có giới hạn p99/maximum. Với chỉ 20 mẫu, p99 sẽ chọn hạng 20 nên không phải ước lượng đuôi ổn định.
+
+\subsection{Bảng quyết định nhiều metric}
+\begin{table}[htbp]
+\centering
+\caption{Ví dụ một acceptance gate dùng nhiều lớp bằng chứng; các ngưỡng chỉ minh họa phương pháp, không phải ngưỡng của project.}
+\label{tab:example-acceptance-gate}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\toprule
+Lớp & Bằng chứng cần khóa & Quyết định minh họa\\
+\midrule
+Identity & SHA-256 model và binary khớp manifest & bắt buộc đạt\\
+Quality & WER/CER cùng tập validation và normalization & suy giảm trong ngưỡng\\
+Placement & strict provider không fallback; profile có partition đích & bắt buộc đạt\\
+Performance & startup, p50/p95/p99, RTF cùng boundary & đạt ngân sách ứng dụng\\
+Resources & peak memory và thermal protocol & đạt ngân sách thiết bị\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Compile success bằng live NPU execution.\par
+        \textbf{Đính chính:} Compile chỉ là một lớp; cần provider log/profile và strict fallback behavior khi chạy trên thiết bị.
+  \item \textbf{Hiểu nhầm:} Tên tệp chứa ``int8'' là provenance.\par
+        \textbf{Đính chính:} Tên có thể sai; checksum, recipe, toolchain và manifest mới khóa identity.
+  \item \textbf{Hiểu nhầm:} Exact parity là chất lượng tuyệt đối.\par
+        \textbf{Đính chính:} Nó chỉ nói hai cấu hình giống nhau theo contract; nếu baseline sai, parity vẫn có thể đạt.
+  \item \textbf{Hiểu nhầm:} WER bằng nhau nghĩa transcript giống nhau.\par
+        \textbf{Đính chính:} Hai tập lỗi khác nhau có thể có cùng tổng \(S_{\text{sub}}+D+I\).
+  \item \textbf{Hiểu nhầm:} Average latency đại diện cho tail latency.\par
+        \textbf{Đính chính:} Mean không thay p95/p99; percentile với quá ít mẫu cũng không ổn định.
+  \item \textbf{Hiểu nhầm:} Luôn nên bỏ warm-up khỏi mọi phép đo.\par
+        \textbf{Đính chính:} Có thể bỏ warm-up khỏi steady-state measurement nhưng phải đo startup riêng nếu ứng dụng chịu chi phí đó.
+  \item \textbf{Hiểu nhầm:} NPU nhanh hơn ở model-level thì ứng dụng nhanh tương ứng.\par
+        \textbf{Đính chính:} Frontend, host loop, I/O, transfer và UI vẫn thuộc boundary ứng dụng.
+  \item \textbf{Hiểu nhầm:} Provider registration bằng provider coverage.\par
+        \textbf{Đính chính:} Runtime có thể đăng ký provider nhưng graph vẫn rơi về CPU nếu fallback được phép.
+  \item \textbf{Hiểu nhầm:} W8A16 luôn là bước sửa đúng.\par
+        \textbf{Đính chính:} Nếu lỗi do weight, operator support hoặc preprocessing mismatch, tăng activation bit-width có thể không giải quyết.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Một hồ sơ đánh giá accelerator nên ghi tối thiểu: checksum của mọi artifact; source/recipe digest; toolchain và runtime version; device/SoC và hệ điều hành; input shape/dtype/encoding; provider options; trạng thái CPU fallback; log hoặc profile placement; warm-up count; số process và số lượt; timer/boundary; startup, steady p50/p95/p99, RTF và peak memory; tập validation và normalization; WER/CER hoặc contract parity; cùng mọi exclusion.
+
+Với Qualcomm, sự tồn tại của EPContext hoặc context binary chỉ nhận diện representation; nó không đủ chứng minh binary tương thích hay compute chạy trên HTP. Cần kiểm chứng theo QNN EP/QAIRT/QNN version và thiết bị cụ thể như Chương~\ref{chap:accelerator-constraints}. Phần I không lập support matrix và không khẳng định data type/operator nào được mọi Qualcomm NPU hỗ trợ.
+
+Khi W8A8 PTQ không đạt gate chất lượng, thứ tự điều tra hợp lý là:
+\begin{enumerate}
+  \item xác nhận baseline, preprocessing và validation protocol;
+  \item xác nhận calibration đúng input boundary và đủ đại diện;
+  \item thử range/calibration method và granularity đã được backend chấp nhận;
+  \item so cấu hình activation rộng hơn như \Term{w8a16}{W8A16} nếu evidence chỉ ra activation nhạy;
+  \item chạy \Term{layer-sensitivity}{layer sensitivity} và selective/mixed precision trong contract runtime;
+  \item chỉ sau đó cân nhắc \Term{qat}{QAT} với fake quantization khớp target.
+\end{enumerate}
+QAT không sửa operator unsupported. W8A16 không có giá trị triển khai nếu backend mục tiêu không nhận cấu hình. Mỗi nhánh phải quay lại cùng acceptance gate, không thay metric sau khi thấy kết quả.
+
+\section{Tóm tắt chương}
+Đánh giá quantization cần một baseline cùng boundary và chuỗi bằng chứng nối artifact, output, placement, performance và resource. Speedup là tỷ số latency; phần trăm giảm là thay đổi tương đối; startup phải được báo riêng hoặc khấu hao theo workload. p50/p95/p99 chỉ có nghĩa khi estimator, warm-up và số mẫu được công bố. Exact parity, WER/CER parity và task quality là các contract khác nhau. Provenance và checksum khóa đúng artifact; strict provider evidence khóa nơi compute chạy. Acceptance gate phải kết hợp chất lượng, placement và hiệu năng trước khi promote. Khi PTQ không đạt, cải thiện calibration và sensitivity analysis đi trước QAT.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

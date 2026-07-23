@@ -1,0 +1,19 @@
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=11mm and 15mm,
+    box/.style={draw,rounded corners,align=center,minimum width=30mm,minimum height=9mm},
+    arrow/.style={-{Latex[length=2mm]},thick}
+  ]
+    \node[box,fill=blue!10] (repr) {Biểu diễn số\\ít bit hơn};
+    \node[box,fill=green!10,right=of repr] (resource) {Ít byte và\\băng thông hơn};
+    \node[box,fill=orange!12,right=of resource] (system) {Khả năng giảm\\độ trễ, năng lượng};
+    \node[box,fill=red!10,below=of resource] (quality) {Sai số số học\\có thể tăng};
+    \draw[arrow] (repr) -- (resource);
+    \draw[arrow] (resource) -- (system);
+    \draw[arrow] (repr) -- (quality);
+    \draw[arrow,dashed] (quality) -- node[right,align=left,font=\small] {phải đo chất lượng\\và kiểm tra backend} (system);
+  \end{tikzpicture}
+  \caption{Chuỗi đánh đổi khi giảm số bit. Mũi tên liền biểu diễn tác động trực tiếp; mũi tên đứt nhắc rằng lợi ích hệ thống không tự động xảy ra.}
+  \label{fig:inference-tradeoffs}
+\end{figure}

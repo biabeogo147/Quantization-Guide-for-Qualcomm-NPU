@@ -1,0 +1,145 @@
+\chapter{Tensor và phép tính trong neural network}
+\label{chap:tensor-computation}
+
+\section{Mục tiêu học tập}
+Người đọc sẽ phân biệt scalar, vector, matrix và tensor; đọc rank, shape, axis, dtype; kiểm tra shape của phép nhân ma trận--vector; tính đầu ra và số MAC của ví dụ \(2\times3\); đồng thời giải thích vì sao chi phí chuyển dữ liệu và khả năng phần cứng đích thực hiện phép toán quan trọng như tên operator.
+
+\section{Kiến thức tiên quyết}
+Cần phép cộng và nhân số. Chương~\ref{chap:inference-motivation} cung cấp tensor, operator và computation graph; Chương~\ref{chap:number-representation} cung cấp dtype và range. Không cần giải tích hoặc xác suất.
+
+\section{Vấn đề cần giải quyết}
+Mô hình không chỉ là danh sách tham số. Phần mềm thực thi phải biết mỗi khối dữ liệu có bao nhiêu chiều, các chiều ghép với nhau ra sao, dtype nào đi qua mỗi operator và dữ liệu phải di chuyển ở đâu. Một shape sai làm phép tính không xác định; một dtype hoặc cách sắp xếp phần tử không được hỗ trợ có thể làm mất đường chạy NPU dù tên operator có vẻ đúng.
+
+\section{Khái niệm mới}
+\label{term:scalar}\FirstTerm{scalar}{Scalar (vô hướng)} là một giá trị đơn, ví dụ nhiệt độ \(23.5\).
+\label{term:vector}\FirstTerm{vector}{Vector (véc-tơ)} là dãy một chiều có thứ tự.
+\label{term:matrix}\FirstTerm{matrix}{Matrix (ma trận)} là mảng hai chiều theo hàng và cột.
+\Term{tensor}{Tensor} tổng quát ba trường hợp trên lên số chiều bất kỳ.
+
+\label{term:rank}\FirstTerm{rank}{Rank (số chiều)} là số axis của tensor; scalar có rank 0, vector rank 1 và matrix rank 2.
+\label{term:shape}\FirstTerm{shape}{Shape (hình dạng)} là bộ số nguyên dương hoặc không âm mô tả độ dài theo từng axis, ví dụ \((2,3)\).
+\label{term:axis}\FirstTerm{axis}{Axis (trục)} là một hướng đánh chỉ số của tensor, chẳng hạn trục hàng và trục cột.
+\Term{data-type}{Dtype} cho biết mỗi phần tử là INT8, FP16 hay kiểu khác.
+\label{term:broadcasting}\FirstTerm{broadcasting}{Broadcasting (mở rộng ngầm)} là quy tắc cho phép một tensor có chiều bằng \(1\) hoặc thiếu chiều được dùng lặp lại để khớp shape của tensor kia; đây là phép lặp logic, không phải tùy ý ghép mọi shape.
+
+\label{term:weight}\FirstTerm{weight}{Weight (trọng số)} là parameter nhân với đầu vào để điều chỉnh mức đóng góp của mỗi đặc trưng.
+\label{term:bias}\FirstTerm{bias}{Bias (độ lệch)} là parameter được cộng sau phần kết hợp trọng số.
+\label{term:activation}\FirstTerm{activation}{Activation (giá trị kích hoạt)} là tensor trung gian hoặc đầu ra do một lớp tạo ra khi xử lý dữ liệu cụ thể.
+
+\label{term:matmul}\FirstTerm{matmul}{MatMul (phép nhân ma trận)} kết hợp các hàng và cột tương thích bằng tổng của các tích.
+\label{term:gemm}\FirstTerm{gemm}{General Matrix Multiplication (phép nhân ma trận tổng quát, viết tắt là Gemm)} là operator thường kết hợp nhân ma trận, hệ số tỷ lệ và cộng tensor khác; ngữ nghĩa chính xác do đặc tả operator quy định \cite{onnxMatMul,onnxGemm}.
+\label{term:mac}\FirstTerm{mac}{Multiply--Accumulate (nhân--tích lũy, viết tắt là MAC)} là một lần nhân hai phần tử rồi cộng tích vào tổng đang giữ.
+\label{term:accumulator}\FirstTerm{accumulator}{Accumulator (bộ tích lũy)} là biến hoặc thanh ghi giữ tổng trung gian của nhiều MAC, thường có dtype rộng hơn đầu vào quantized để giảm nguy cơ overflow.
+
+\label{term:normalization}\FirstTerm{normalization}{Normalization (chuẩn hóa)} là phép biến đổi đưa activation về thang hoặc thống kê được kiểm soát; chi tiết tùy operator.
+\label{term:softmax}\FirstTerm{softmax}{Softmax (chuẩn hóa mũ)} là phép biến đổi một vector điểm số thành các giá trị không âm có tổng bằng \(1\), thường được hiểu như trọng số tương đối. Chương này chỉ dùng ý nghĩa đầu vào--đầu ra, chưa dùng công thức mũ.
+
+Một số thuật ngữ triển khai được nhắc trước để đọc các ví dụ nhưng chỉ được dùng với nghĩa giới hạn sau đây. \emph{Layout} là thứ tự các axis hoặc phần tử trong bộ nhớ. \emph{Opset} là phiên bản của tập đặc tả operator. \emph{Kernel} là hiện thực cụ thể của một operator trên bộ xử lý. \emph{Backend} là bộ máy phần mềm/phần cứng nhận graph để thực thi; \emph{fallback} là chuyển một operator sang bộ xử lý khác khi backend đích không nhận nó. \emph{Compiler partitioning} là việc trình biên dịch chia graph thành các đoạn cho từng backend. \emph{Scale} là hệ số đổi giữa mức thực và mã lượng tử, được định nghĩa toán học ở Chương~\ref{chap:linear-quantization}; \emph{requantization} là đổi kết quả tích lũy sang encoding đầu ra, được giải thích ở Chương~\ref{chap:integer-inference}. Các khái niệm triển khai còn lại được định nghĩa đầy đủ ở Chương~\ref{chap:accelerator-constraints}.
+
+\section{Giải thích trực giác}
+Một tensor giống hộp ô có địa chỉ. Shape cho biết số ô theo mỗi hướng; axis chọn hướng đang duyệt; dtype cho biết mỗi ô rộng bao nhiêu và diễn giải bit thế nào. Operator chỉ chạy được khi các ``đầu nối'' shape khớp. Trong phép nhân matrix--vector, mỗi hàng của matrix gặp toàn bộ vector để tạo một phần tử đầu ra. Hình~\ref{fig:tensor-computation-graph} cho thấy dữ liệu đi qua hai operator.
+
+\input{figures/part1/tensor-computation-graph}
+
+\section{Giải thích toán học}
+\label{sym:matrix-weight}\FirstSymbol{matrix-weight}{\mathbf{W}} là ma trận weight shape \((m,n)\); \label{sym:input-vector}\FirstSymbol{input-vector}{\mathbf{x}} là vector đầu vào shape \((n)\); \label{sym:bias-vector}\FirstSymbol{bias-vector}{\mathbf{b}} là vector bias shape \((m)\); \label{sym:output-vector}\FirstSymbol{output-vector}{\mathbf{y}} là vector đầu ra shape \((m)\). Tất cả phần tử là số thực hoặc số nguyên theo cùng ngữ nghĩa operator và không có đơn vị vật lý trong ví dụ. Mục đích của lớp tuyến tính là:
+\begin{equation}
+  \Symbol{output-vector}{\mathbf{y}}=
+  \Symbol{matrix-weight}{\mathbf{W}}\Symbol{input-vector}{\mathbf{x}}+
+  \Symbol{bias-vector}{\mathbf{b}}.
+  \label{eq:linear-layer}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathbf{W}\): ma trận weight shape \((m,n_{\text{col}})\);
+  \item \(\mathbf{x}\): vector đầu vào shape \((n_{\text{col}})\);
+  \item \(\mathbf{b}\): vector bias shape \((m)\);
+  \item \(\mathbf{y}\): vector đầu ra shape \((m)\).
+\end{itemize}
+\FormulaMeaning Phép nhân tạo vector \(m\) phần tử; vector bias được cộng theo từng vị trí.
+\FormulaConditions Số cột của \(\mathbf{W}\) phải bằng độ dài \(\mathbf{x}\), và accumulator phải đủ rộng để tránh overflow trong tính toán số nguyên.
+
+Dạng theo chỉ số giải thích cách suy ra từng phần tử:
+\begin{equation}
+  y_i=\sum_{j=1}^{n_{\text{col}}} W_{ij}x_j+b_i,
+  \qquad i\in\{1,\ldots,m\}.
+  \label{eq:linear-layer-indexed}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(y_i\): phần tử đầu ra tại hàng \(i\);
+  \item \(W_{ij}\), \(x_j\) và \(b_i\): phần tử weight, input và bias tương ứng;
+  \item \label{sym:row-count}\FirstSymbol{row-count}{m}: số hàng của \(\mathbf{W}\);
+  \item \label{sym:column-count}\FirstSymbol{column-count}{n_{\text{col}}}: số cột của \(\mathbf{W}\), đồng thời là số hạng trong tổng.
+\end{itemize}
+\FormulaMeaning Mỗi output là tổng của \(n_{\text{col}}\) tích weight--input rồi cộng bias.
+\FormulaConditions Các chỉ số phải nằm trong miền shape; thứ tự cộng có thể ảnh hưởng rounding dấu phẩy động và accumulator số nguyên có thể overflow.
+
+Khi một matrix \((m,n_{\text{col}})\) nhân một vector, mỗi trong \(m\) output cần \(n_{\text{col}}\) MAC:
+\begin{equation}
+  C_{\mathrm{MAC}}=m n_{\text{col}}.
+  \label{eq:matrix-vector-macs}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \label{sym:mac-count}\FirstSymbol{mac-count}{C_{\mathrm{MAC}}}: số phép nhân--cộng, đơn vị MAC;
+  \item \(m\): số output;
+  \item \(n_{\text{col}}\): số tích cần cộng cho mỗi output.
+\end{itemize}
+\FormulaMeaning Tổng số MAC bằng số output nhân số tích trên mỗi output.
+\FormulaConditions Công thức chưa tính cộng bias, đổi layout, đọc/ghi bộ nhớ hoặc fallback nên không tự suy ra độ trễ NPU.
+
+\section{Ví dụ số cụ thể}
+Chọn bộ dữ liệu nguyên không đơn vị sau để kiểm tra trực tiếp Công thức~\eqref{eq:linear-layer}:
+\begin{equation}
+\mathbf{W}=\begin{bmatrix}1&-2&3\\0&4&-1\end{bmatrix},\quad
+\mathbf{x}=\begin{bmatrix}2\\1\\-1\end{bmatrix},\quad
+\mathbf{b}=\begin{bmatrix}0\\0\end{bmatrix}.
+  \label{eq:matrix-vector-data}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\mathbf{W}\): ma trận weight nguyên shape \((2,3)\);
+  \item \(\mathbf{x}\): vector input nguyên shape \((3)\);
+  \item \(\mathbf{b}\): vector bias bằng không shape \((2)\).
+\end{itemize}
+\FormulaMeaning Phương trình khai báo một bộ dữ liệu cụ thể để thay vào Công thức~\eqref{eq:linear-layer}.
+\FormulaConditions Các phần tử đầu vào nằm trong INT8; tổng được giả định tích lũy bằng INT32.
+Phép tính đã được triển khai từng bước trong Công thức~\eqref{eq:linear-layer-indexed}. Hàng hai cho \(y_2=0\times2+4\times1+(-1)\times(-1)+0=0+4+1=\ExampleMatrixVectorTwo\). Do đó \(\mathbf{y}=[\ExampleMatrixVectorOne,\ExampleMatrixVectorTwo]^T\), shape \((2)\), và phần nhân dùng \(\ExampleMatrixVectorMacs\) MAC.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kiểm tra shape và chi phí của ví dụ matrix--vector.}
+  \label{tab:matrix-vector-shapes}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Tensor & Vai trò & Shape & Dtype ví dụ \tabularnewline
+    \midrule
+    \(\mathbf{W}\) & weight & \((2,3)\) & INT8 \tabularnewline
+    \(\mathbf{x}\) & activation đầu vào & \((3)\) & INT8 \tabularnewline
+    \(\mathbf{b}\) & bias & \((2)\) & INT32 \tabularnewline
+    \(\mathbf{y}\) & output trước requantize & \((2)\) & INT32 \tabularnewline
+    \bottomrule
+  \end{tabular}
+\end{table}
+Bảng~\ref{tab:matrix-vector-shapes} dùng accumulator INT32 như một lựa chọn triển khai minh họa, không phải bảo đảm cho mọi backend. Ngoài số MAC đã được xác minh, hệ thống phải đọc weight, input, bias và ghi output; nếu dữ liệu không nằm trong bộ nhớ gần, di chuyển dữ liệu có thể chi phối thời gian.
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Rank là số phần tử của tensor.\par
+        \textbf{Đính chính:} Matrix shape \((2,3)\) có rank \(2\) nhưng có sáu phần tử.
+  \item \textbf{Hiểu nhầm:} Shape tương thích bảo đảm dtype cũng tương thích.\par
+        \textbf{Đính chính:} INT8 nhân INT8 vẫn có thể yêu cầu bias INT32 và quy tắc scale riêng.
+  \item \textbf{Hiểu nhầm:} Broadcasting cho phép cộng mọi cặp shape.\par
+        \textbf{Đính chính:} Mỗi cặp chiều phải bằng nhau hoặc một chiều bằng \(1\), theo đúng quy tắc của operator.
+  \item \textbf{Hiểu nhầm:} Cùng tên MatMul là đủ để kết luận backend hỗ trợ.\par
+        \textbf{Đính chính:} Còn phải kiểm tra opset/version, dtype, rank, shape, layout, scale, kích thước và ràng buộc phần cứng.
+  \item \textbf{Hiểu nhầm:} Ít MAC hơn luôn chạy nhanh hơn.\par
+        \textbf{Đính chính:} Đổi layout hoặc chuyển tensor giữa CPU và NPU có thể lấn át phần compute tiết kiệm được.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Compiler phân vùng computation graph theo khả năng backend. Một chuỗi MatMul--cộng--activation có thể được hợp nhất và chạy hiệu quả, hoặc bị tách vì một dtype/shape không hợp lệ. Cần kiểm tra log phân vùng và profiler ở cấp operator; sự hiện diện của provider hay việc compile thành công không chứng minh placement. Quantization giảm byte của weight/activation và có thể tăng mật độ MAC, nhưng accumulator, requantization và dữ liệu di chuyển vẫn phải được tính.
+
+\section{Tóm tắt chương}
+Tensor được mô tả bởi rank, shape, axis và dtype. Phép tuyến tính \(\mathbf{y}=\mathbf{W}\mathbf{x}+\mathbf{b}\) chỉ hợp lệ khi các chiều khớp; dạng chỉ số cho thấy từng MAC và nơi sai số tích lũy. Số phép tính và lượng dữ liệu di chuyển là hai trục chi phí khác nhau. Backend support phải được xác minh với đầy đủ operator, version, dtype, shape và placement.

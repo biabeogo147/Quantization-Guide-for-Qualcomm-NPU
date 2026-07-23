@@ -1,0 +1,195 @@
+\chapter{Quantization cho ASR}
+\label{chap:asr-quantization}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể mô tả đường đi từ tín hiệu âm thanh đến tensor đặc trưng; tính số mẫu và số frame từ thời lượng; đọc công thức STFT và log-Mel mà không cần học trước xử lý tín hiệu; phân biệt encoder, decoder và joiner; giải thích vì sao streaming state phải xuất hiện trong calibration; tính WER, CER và RTF; thiết kế một tập calibration có silence, noise, âm lượng, độ dài và trạng thái đa dạng; và phân biệt tốc độ riêng của encoder với tốc độ end-to-end của hệ thống nhận dạng tiếng nói.
+
+Chương này chuẩn bị các khái niệm ASR cần thiết cho việc chọn input boundary, shape và dữ liệu calibration. Nó không mô tả model, recipe hoặc kết quả cụ thể của project.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:tensor-computation} đã định nghĩa tensor, shape, axis và operator. Chương~\ref{chap:linear-quantization} đã giải thích scale, zero-point và sai số lượng tử. Chương~\ref{chap:ptq-and-calibration} đã phân biệt tập calibration với tập validation. Chương~\ref{chap:accelerator-constraints} đã chỉ ra rằng shape, partition và host--device transfer đều thuộc boundary hiệu năng. Chương này chỉ bổ sung đủ kiến thức âm thanh và kiến trúc chuỗi để dùng các tiền đề đó cho ASR.
+
+\section{Vấn đề cần giải quyết}
+Ví dụ ảnh tĩnh thường có một input với kích thước cố định và các mẫu gần như độc lập. Tiếng nói lại kéo dài theo thời gian. Một câu dài tạo nhiều frame hơn câu ngắn; silence, noise, âm lượng và người nói làm phân bố activation thay đổi; mô hình streaming còn mang thông tin từ chunk trước sang chunk sau. Nếu calibration chỉ dùng câu sạch, cùng độ dài hoặc state bằng không, encoding thu được có thể không đại diện cho inference thật.
+
+Ngoài ra, ASR không chỉ có một operator lớn. Frontend biến waveform thành đặc trưng; encoder xử lý chuỗi frame; decoder và joiner có thể nằm trong vòng lặp tạo token. Tăng tốc encoder không tự động bằng tăng tốc cả pipeline, vì frontend, giải mã, truyền tensor và vòng lặp host vẫn mất thời gian. Ta cần một ngôn ngữ chung để mô tả từng boundary trước khi quyết định tensor nào được quantize hoặc component nào phù hợp với accelerator.
+
+\section{Khái niệm mới}
+\label{term:asr}\FirstTerm{asr}{Automatic Speech Recognition (nhận dạng tiếng nói tự động, viết tắt là ASR)} là nhiệm vụ biến tín hiệu tiếng nói thành một chuỗi ký hiệu hoặc văn bản. NIST dùng WER làm metric chính và CER làm metric bổ sung trong OpenASR20; điều này minh họa rằng protocol đánh giá phải công bố đơn vị chấm điểm thay vì chỉ nói chung là ``độ chính xác'' \cite{nistOpenAsr20,nistOpenAsr20Plan}.
+
+\label{term:waveform}\FirstTerm{waveform}{Waveform (dạng sóng)} là dãy mẫu biên độ của tín hiệu âm thanh theo thời gian. \label{term:sample-rate}\FirstTerm{sample-rate}{Sample rate (tần số lấy mẫu)} là số mẫu được ghi trong một giây, đo bằng hertz; chẳng hạn $16\,000$ Hz nghĩa là $16\,000$ mẫu mỗi giây. Waveform thường là tensor một chiều theo thời gian, nhưng có thể có thêm axis batch hoặc channel.
+
+\label{term:frame}\FirstTerm{frame}{Frame (khung tín hiệu)} là một đoạn ngắn gồm các mẫu liên tiếp. Các frame thường chồng lấn để sự thay đổi giữa hai bước thời gian liền kề không quá đột ngột. \label{term:stft}\FirstTerm{stft}{Short-Time Fourier Transform (biến đổi Fourier thời gian ngắn, viết tắt là STFT)} áp dụng biến đổi Fourier lên từng frame để mô tả nội dung tần số thay đổi theo thời gian. \label{term:window-function}\FirstTerm{window-function}{Window function (hàm cửa sổ)} là dãy hệ số nhân với frame trước STFT nhằm kiểm soát ảnh hưởng của việc cắt tín hiệu tại hai biên.
+
+\label{term:mel-filterbank}\FirstTerm{mel-filterbank}{Mel filterbank (bộ lọc Mel)} là một tập bộ lọc gộp năng lượng của các bin phổ thành các dải trên thang Mel. \label{term:log-mel}\FirstTerm{log-mel}{Log-Mel feature (đặc trưng log-Mel)} là logarit của năng lượng sau bộ lọc Mel, có thêm một ngưỡng sàn dương để tránh logarit của $0$. Tài liệu TorchAudio mô tả MelSpectrogram là phép ghép Spectrogram và MelScale; số Mel bin, window, hop, padding và chuẩn hóa đều là tham số, không phải hằng số phổ quát \cite{torchaudioMelSpectrogram}.
+
+\label{term:asr-encoder}\FirstTerm{asr-encoder}{Encoder (bộ mã hóa)} biến chuỗi frame đặc trưng thành biểu diễn âm học bậc cao. \label{term:asr-decoder}\FirstTerm{asr-decoder}{Decoder (bộ giải mã)} dùng lịch sử output để tạo biểu diễn ngữ cảnh nhãn hoặc dự đoán ký hiệu kế tiếp. \label{term:joiner}\FirstTerm{joiner}{Joiner (bộ kết hợp)} kết hợp biểu diễn encoder và decoder để tạo điểm số cho các nhãn. Hệ transducer gốc của Graves là một ví dụ về mô hình biến chuỗi input thành chuỗi output mà không cần alignment được gán sẵn \cite{graves2012transduction}; tên và contract cụ thể của ba thành phần vẫn phải đọc từ graph thực tế.
+
+\label{term:autoregressive-loop}\FirstTerm{autoregressive-loop}{Autoregressive loop (vòng lặp tự hồi quy)} tạo output kế tiếp dựa trên output đã tạo trước đó. Vòng lặp này có phụ thuộc tuần tự nên tổng latency không chỉ là một lần chạy encoder. \label{term:cache-state}\FirstTerm{cache-state}{Cache or state (bộ nhớ đệm hoặc trạng thái)} là tensor lưu thông tin từ bước trước để tái sử dụng ở bước sau. \label{term:chunk}\FirstTerm{chunk}{Chunk (đoạn xử lý)} là nhóm frame liên tiếp được đưa qua mô hình trong một lượt streaming. \label{term:context-window}\FirstTerm{context-window}{Context window (cửa sổ ngữ cảnh)} là phạm vi frame quá khứ hoặc tương lai mà phép tính được phép dùng. Zipformer là một kiến trúc encoder ASR có xử lý chuỗi ở nhiều frame rate; bài báo kiến trúc là nguồn cho đặc điểm đó, không phải bằng chứng rằng một export cụ thể hỗ trợ backend nào \cite{yao2024zipformer}.
+
+\label{term:wer}\FirstTerm{wer}{Word Error Rate (tỷ lệ lỗi từ, viết tắt là WER)} là edit error rate khi đơn vị so sánh là từ. \label{term:cer}\FirstTerm{cer}{Character Error Rate (tỷ lệ lỗi ký tự, viết tắt là CER)} dùng cùng nguyên tắc nhưng đơn vị là ký tự sau quy tắc chuẩn hóa đã khóa. \label{term:rtf}\FirstTerm{rtf}{Real-Time Factor (hệ số thời gian thực, viết tắt là RTF)} là tỷ số thời gian xử lý trên thời lượng âm thanh trong cùng đơn vị.
+
+\section{Giải thích trực giác}
+Hãy hình dung waveform là một cuộn băng rất dài. Frame là các cửa sổ nhỏ trượt trên cuộn băng. STFT hỏi trong mỗi cửa sổ có bao nhiêu dao động chậm và nhanh. Mel filterbank gom nhiều ô tần số thành các dải, còn logarit nén khoảng năng lượng lớn. Kết quả là một ``ảnh'' hai chiều: một axis là thời gian, axis kia là dải Mel. Tuy nhiên đây không phải ảnh độc lập; cột sau có quan hệ trực tiếp với cột trước.
+
+Encoder đọc chuỗi cột đó để tạo biểu diễn âm học. Decoder giữ ngữ cảnh về chuỗi nhãn đã phát ra. Joiner ghép hai nguồn thông tin để chọn nhãn tiếp theo. Trong streaming, một chunk chỉ là đoạn hiện tại; cache giống sổ tay ghi những gì cần nhớ từ các chunk trước. Nếu mọi mẫu calibration đều mở sổ ở trang trắng, observer chỉ nhìn thấy phân bố của bước đầu tiên. Các chunk giữa câu có state tích lũy có thể có range khác và bị clipping sau quantization.
+
+Hình~\ref{fig:asr-streaming-state} đặt hai boundary cạnh nhau: frontend biến waveform thành log-Mel, còn graph streaming nhận feature chunk cùng state và trả state mới. Calibration phải bám đúng input boundary được triển khai. Nếu graph nhận log-Mel, đưa waveform ngẫu nhiên vào một graph khác không thu được thống kê của tensor thật.
+
+\input{figures/part1/asr-streaming-state}
+
+\section{Giải thích toán học}
+\subsection{Từ thời gian đến số mẫu và số frame}
+Gọi \label{sym:waveform-sample}\FirstSymbol{waveform-sample}{x[i_{\text{sample}}]} là mẫu waveform tại \label{sym:sample-index}\FirstSymbol{sample-index}{i_{\text{sample}}}; mẫu là số thực, thường lưu bằng float32, và biên độ có thể được chuẩn hóa nên không có đơn vị vật lý tuyệt đối. \label{sym:sample-rate}\FirstSymbol{sample-rate}{f_s} là sample rate nguyên dương đo bằng hertz; \label{sym:audio-duration}\FirstSymbol{audio-duration}{T_{\mathrm{audio}}} là thời lượng thực dương đo bằng giây; \label{sym:audio-sample-count}\FirstSymbol{audio-sample-count}{N_s} là số mẫu nguyên không âm:
+\begin{equation}
+  N_s=f_sT_{\mathrm{audio}}.
+  \label{eq:audio-sample-count}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(N_s\): số mẫu waveform, là số nguyên không âm;
+  \item \(f_s\): sample rate, đơn vị hertz;
+  \item \(T_{\mathrm{audio}}\): thời lượng audio, đơn vị giây.
+\end{itemize}
+\FormulaMeaning Sample rate là số mẫu mỗi giây, nên tích với số giây cho tổng số mẫu.
+\FormulaConditions Kết quả vật lý phải là số nguyên; nếu timer tạo giá trị lẻ mẫu, dùng độ dài tensor hoặc quy tắc rounding đã công bố.
+
+Gọi \label{sym:frame-length}\FirstSymbol{frame-length}{L_{\text{frame}}} là số mẫu trong mỗi frame và \label{sym:frame-hop}\FirstSymbol{frame-hop}{H} là số mẫu dịch giữa hai frame, đều là integer dương. Với giả định không padding và chỉ giữ frame đầy đủ, \label{sym:frame-count}\FirstSymbol{frame-count}{F} là
+\begin{equation}
+ F=
+ \begin{cases}
+   0, & N_s<L_{\text{frame}},\\
+   1+\left\lfloor\dfrac{N_s-L_{\text{frame}}}{H}\right\rfloor, & N_s\ge L_{\text{frame}}.
+ \end{cases}
+ \label{eq:frame-count}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(F\): số frame đầy đủ;
+  \item \(N_s\): tổng số mẫu;
+  \item \(L_{\text{frame}}\): số mẫu trong mỗi frame;
+  \item \(H\): số mẫu dịch giữa hai frame.
+\end{itemize}
+\FormulaMeaning Nếu đủ một frame, phần nguyên dưới đếm số lần dịch trọn vẹn sau frame đầu; cộng \(1\) cho frame đầu.
+\FormulaConditions Công thức giả định không padding và chỉ giữ frame đầy đủ; frontend có centering hoặc padding phải dùng contract riêng.
+
+\subsection{STFT và log-Mel}
+Gọi \label{sym:frame-index}\FirstSymbol{frame-index}{t} là chỉ số frame, \label{sym:frequency-bin-index}\FirstSymbol{frequency-bin-index}{k} là chỉ số bin tần số, và \label{sym:window-sample}\FirstSymbol{window-sample}{w[m]} là hệ số cửa sổ không thứ nguyên tại vị trí $m$. Để giữ một biến độ dài duy nhất cho người mới, công thức minh họa đặt độ dài biến đổi Fourier nhanh bằng đúng độ dài frame, tức \Code{n\_fft}$=L_{\text{frame}}$. \label{sym:stft-coefficient}\FirstSymbol{stft-coefficient}{X[t,k]} là số phức, thường lưu complex64, được tính bởi
+\begin{equation}
+ X[t,k]=\sum_{m=0}^{L_{\text{frame}}-1}x[tH+m]w[m]
+          \exp\!\left(-\mathrm{i}\frac{2\pi km}{L_{\text{frame}}}\right).
+ \label{eq:stft}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(X[t,k]\): hệ số phổ phức tại frame \(t\), bin \(k\);
+  \item \(x[tH+m]\): mẫu waveform thứ \(m\) trong frame \(t\);
+  \item \(w[m]\): hệ số cửa sổ;
+  \item \(L_{\text{frame}}\): độ dài frame và độ dài biến đổi trong ví dụ.
+\end{itemize}
+\FormulaMeaning Cửa sổ nhân từng mẫu; số mũ phức quay pha theo bin; tổng gom đóng góp của toàn frame.
+\FormulaConditions Ví dụ đặt \Code{n\_fft}$=L_{\text{frame}}$; implementation dùng độ dài FFT khác phải thay mẫu số và miền bin tương ứng.
+
+Gọi $B[r,k]\ge0$ là trọng số của dải Mel $r$ tại bin $k$. \label{sym:mel-energy}\FirstSymbol{mel-energy}{E[t,r]} là năng lượng Mel không âm; \label{sym:mel-floor}\FirstSymbol{mel-floor}{\epsilon} là ngưỡng sàn thực dương cùng đơn vị với năng lượng; và \label{sym:log-mel-feature}\FirstSymbol{log-mel-feature}{G[t,r]} là đặc trưng log-Mel float:
+\begin{align}
+ E[t,r] &= \sum_k B[r,k]\lvert X[t,k]\rvert^2,
+ \label{eq:mel-energy}\\
+ G[t,r] &= \log\!\bigl(\max(E[t,r],\epsilon)\bigr).
+ \label{eq:log-mel}
+\end{align}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(B[r,k]\): trọng số filterbank Mel của dải \(r\) tại bin \(k\);
+  \item \(E[t,r]\): năng lượng Mel không âm;
+  \item \(G[t,r]\): đặc trưng log-Mel;
+  \item \(\epsilon\): sàn dương trước logarit.
+\end{itemize}
+\FormulaMeaning Bình phương độ lớn loại pha; filterbank cộng năng lượng theo trọng số; \(\max\) tránh logarit của \(0\); logarit nén dynamic range.
+\FormulaConditions Cơ số log, normalization, số dải, padding và \(\epsilon\) phải khớp preprocessing contract.
+
+\subsection{WER, CER và RTF}
+Sau khi chuẩn hóa reference và hypothesis bằng cùng một quy tắc, alignment edit tối ưu cho ba số đếm: \label{sym:substitution-count}\FirstSymbol{substitution-count}{S_{\text{sub}}} là số thay thế, \label{sym:deletion-count}\FirstSymbol{deletion-count}{D_e} là số xóa, và \label{sym:insertion-count}\FirstSymbol{insertion-count}{I} là số chèn. Cả ba là integer không âm. \label{sym:reference-unit-count}\FirstSymbol{reference-unit-count}{N_{\mathrm{ref}}} là số đơn vị trong reference, integer dương. \label{sym:edit-error-rate}\FirstSymbol{edit-error-rate}{R_{\mathrm{err}}} là đại lượng không thứ nguyên:
+\begin{equation}
+ R_{\mathrm{err}}=\frac{S_{\text{sub}}+D_e+I}{N_{\mathrm{ref}}}.
+ \label{eq:asr-edit-error-rate}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(R_{\mathrm{err}}\): tỷ lệ lỗi không thứ nguyên;
+  \item \(S_{\text{sub}},D_e,I\): số substitution, deletion và insertion;
+  \item \(N_{\mathrm{ref}}\): số đơn vị trong reference.
+\end{itemize}
+\FormulaMeaning Tổng số edit được chia cho độ dài reference; dùng đơn vị từ cho WER và ký tự cho CER.
+\FormulaConditions Cần \(N_{\mathrm{ref}}>0\); normalization và tokenization phải giống nhau giữa các mô hình.
+
+Gọi \label{sym:processing-duration}\FirstSymbol{processing-duration}{T_{\mathrm{proc}}} là thời gian xử lý không âm và dùng cùng đơn vị giây với $T_{\mathrm{audio}}$. \label{sym:real-time-factor}\FirstSymbol{real-time-factor}{R_{\mathrm{TF}}} là
+\begin{equation}
+ R_{\mathrm{TF}}=\frac{T_{\mathrm{proc}}}{T_{\mathrm{audio}}}.
+ \label{eq:rtf}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(R_{\mathrm{TF}}\): real-time factor, không thứ nguyên;
+  \item \(T_{\mathrm{proc}}\): thời gian xử lý;
+  \item \(T_{\mathrm{audio}}\): thời lượng audio, cùng đơn vị với \(T_{\mathrm{proc}}\).
+\end{itemize}
+\FormulaMeaning Giá trị nhỏ hơn \(1\) cho biết boundary đo xử lý nhanh hơn thời lượng phát âm.
+\FormulaConditions \(T_{\mathrm{audio}}>0\), và hai cấu hình phải dùng cùng boundary đo.
+
+\section{Ví dụ số cụ thể}
+\subsection{Một giây âm thanh ở 16 kHz}
+Giả sử waveform dài $T_{\mathrm{audio}}=1.0$ s với $f_s=16\,000$ Hz. Thay vào Công thức~\eqref{eq:audio-sample-count}:
+\[
+ N_s=16\,000\times1.0=\num{\ExampleAsrOneSecondSamples}\ \text{mẫu}.
+\]
+Chọn frame dài $L_{\text{frame}}=400$ mẫu, tức $400/16\,000=0.025$ s hay 25 ms, và hop $H=160$ mẫu, tức 10 ms. Không padding:
+\[
+ F=1+\left\lfloor\frac{16\,000-400}{160}\right\rfloor
+  =1+\lfloor97.5\rfloor=\ExampleAsrOneSecondFrames\ \text{frame}.
+\]
+Phần đuôi nửa hop không tạo frame đầy đủ. Nếu frontend đặt tâm và padding hai phía, con số có thể khác; ví dụ này không được dùng để suy đoán shape của graph chưa xem preprocessing.
+
+\subsection{WER và RTF}
+Một reference có $N_{\mathrm{ref}}=10$ từ. Alignment tối ưu có $S_{\text{sub}}=1$, $D_e=1$, $I=1$:
+\[
+ \mathrm{WER}=\frac{1+1+1}{10}=\ExampleAsrWer=30\%.
+\]
+Nếu xử lý audio dài $6.0$ s mất $2.4$ s trong cùng boundary:
+\[
+ \mathrm{RTF}=\frac{2.4}{6.0}=\ExampleAsrRtf.
+\]
+Pipeline nhanh hơn thời gian thực theo boundary đó.
+
+\subsection{Một calibration set có trạng thái}
+Giả sử mỗi utterance streaming sinh chunk đầu, giữa và cuối. Một thiết kế có thể thu cả input feature và state thật ở ba vị trí. Chunk đầu có state rỗng; chunk giữa có lịch sử speech; chunk cuối có thể chứa speech chuyển sang silence. Đây là nguyên tắc thiết kế, không phải số lượng mẫu bắt buộc. Số mẫu cần đủ để histogram ổn định và phải được kiểm định bằng WER/CER trên tập validation tách biệt.
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Waveform và input graph là một.\par
+        \textbf{Đính chính:} Frontend có thể nằm ngoài graph. Khi graph nhận log-Mel, calibration phải chạy đúng frontend rồi đưa tensor log-Mel vào graph; waveform chỉ là dữ liệu nguồn.
+  \item \textbf{Hiểu nhầm:} Mọi frontend đều cho cùng số frame.\par
+        \textbf{Đính chính:} Padding, centering, window length và hop làm thay đổi shape; chỉ áp Công thức~\eqref{eq:frame-count} khi các giả định khớp implementation.
+  \item \textbf{Hiểu nhầm:} State bằng không đại diện cho toàn bộ streaming.\par
+        \textbf{Đính chính:} Nó chủ yếu đại diện cho bước khởi đầu; state đã tích lũy có thể đổi miền và outlier.
+  \item \textbf{Hiểu nhầm:} WER luôn nằm trong \([0,1]\).\par
+        \textbf{Đính chính:} Insertion có thể làm tử số lớn hơn số từ reference, nên WER có thể vượt \(100\%\).
+  \item \textbf{Hiểu nhầm:} CER và WER có thể so trực tiếp.\par
+        \textbf{Đính chính:} Hai metric dùng đơn vị và normalization khác nhau; phải so cùng metric trên cùng protocol.
+  \item \textbf{Hiểu nhầm:} Encoder nhanh hơn \(2\times\) nghĩa là ASR nhanh hơn \(2\times\).\par
+        \textbf{Đính chính:} Frontend, decoder, joiner, search, transfer và startup vẫn thuộc độ trễ end-to-end.
+  \item \textbf{Hiểu nhầm:} Kiến trúc được công bố là streaming thì mọi export đều có shape động hoặc hỗ trợ NPU.\par
+        \textbf{Đính chính:} Kiến trúc học máy và contract runtime là hai lớp bằng chứng khác nhau.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Trước khi quantize ASR cho accelerator, cần khóa ít nhất năm boundary. Thứ nhất là boundary dữ liệu: waveform hay log-Mel. Thứ hai là boundary thời gian: full utterance hay chunk cố định. Thứ ba là boundary trạng thái: tensor nào đi vào và đi ra mỗi chunk. Thứ tư là boundary compute: encoder, decoder, joiner và search nằm trên host hay device. Thứ năm là boundary metric: WER/CER và RTF có tính những bước nào.
+
+Một tập calibration ASR nên có silence đầu/cuối, noise ở mức đại diện, âm lượng thấp/cao, câu ngắn/dài, nhiều người nói hoặc accent phù hợp miền sử dụng, và các state ở đầu/giữa/cuối utterance. Dữ liệu calibration không cần nhãn để observer thu range, nhưng validation cần bản chép lời để đo WER/CER. Không dùng dữ liệu ngẫu nhiên để khẳng định chất lượng; random tensor chỉ có thể hỗ trợ kiểm tra shape hoặc latency sơ bộ.
+
+Fixed chunk và fixed state shape thường giúp compiler chuyên biệt hóa, nhưng tài liệu này không khẳng định một shape hoặc operator được HTP hỗ trợ. Support phải kiểm tra theo operator, dtype, rank, attribute, encoding, QAIRT/QNN/ONNX Runtime version và thiết bị cụ thể như Chương~\ref{chap:accelerator-constraints}. Nếu decoder hoặc search ở CPU, cần tính cả transfer và vòng lặp host. Các nguyên tắc này không được biến thành claim về trạng thái project.
+
+\section{Tóm tắt chương}
+ASR biến waveform theo thời gian thành chuỗi output. Frontend thường chia waveform thành frame, tạo STFT, Mel energy và log-Mel. Encoder xử lý chuỗi đặc trưng; decoder và joiner có thể nằm trong vòng lặp tự hồi quy. Streaming thêm chunk, context và state, vì vậy calibration phải đại diện cả dữ liệu âm thanh lẫn trạng thái tích lũy. WER/CER đo lỗi edit theo đơn vị đã khóa; RTF đo thời gian xử lý trên thời lượng audio. Shape, preprocessing, state và host/device boundary đều ảnh hưởng tính đúng và hiệu năng quantization. Speedup một component không thay thế benchmark end-to-end.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

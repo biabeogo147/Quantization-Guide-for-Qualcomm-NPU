@@ -1,0 +1,26 @@
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.98\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=9mm and 13mm,
+    box/.style={draw,rounded corners,align=center,minimum height=10mm,minimum width=27mm},
+    flow/.style={-{Latex},thick},
+    grad/.style={-{Latex},thick,dashed,red!70!black}
+  ]
+    \node[box,fill=blue!8] (x) {float $x$};
+    \node[box,fill=orange!12,right=of x] (q) {quantize\\$Q$: round + clip};
+    \node[box,fill=orange!12,right=of q] (d) {dequantize\\$D$: đổi về float};
+    \node[box,fill=green!10,right=of d] (next) {$\widetilde{x}$\\operator kế tiếp};
+    \node[box,fill=purple!9,below=of d] (loss) {loss và backward};
+    \node[box,fill=red!8,below=of q] (ste) {STE\\gradient xấp xỉ};
+    \draw[flow] (x)--(q);
+    \draw[flow] (q)-- node[above,font=\scriptsize,fill=white,inner sep=1pt]{mã} (d);
+    \draw[flow] (d)--(next);
+    \draw[flow] (next)|-(loss);
+    \draw[grad] (loss)--(ste);
+    \draw[grad] (ste)--(x);
+  \end{tikzpicture}%
+  }
+  \caption{Fake quantization tạo lưới lượng tử ở forward; STE cung cấp đường gradient xấp xỉ ở backward.}
+  \label{fig:qat-fake-quantization}
+\end{figure}

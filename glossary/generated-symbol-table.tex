@@ -1,0 +1,126 @@
+\chapter*{Bảng ký hiệu}
+\label{chap:symbols}
+\addcontentsline{toc}{chapter}{Bảng ký hiệu}
+\markboth{Bảng ký hiệu}{Bảng ký hiệu}
+\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{0.16\textwidth}>{\RaggedRight\arraybackslash}p{0.46\textwidth}>{\RaggedRight\arraybackslash}p{0.30\textwidth}@{}}
+\toprule
+Ký hiệu & Ý nghĩa & Phạm vi \\
+\midrule
+\endfirsthead
+\toprule
+Ký hiệu & Ý nghĩa & Phạm vi \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\small\itshape Tiếp ở trang sau} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\ensuremath{A_{\max}} & biên trên độ lớn accumulator & accumulator bound \\
+\ensuremath{T_{\mathrm{amort}}} & độ trễ trung bình mỗi lượt có phân bổ startup & amortized latency \\
+\ensuremath{T_{\mathrm{audio}}} & thời lượng âm thanh & audio timing \\
+\ensuremath{N_s} & số mẫu waveform & audio sampling \\
+\ensuremath{T_{\mathrm{base}}} & độ trễ của baseline & benchmark comparison \\
+\ensuremath{m_{\mathrm{base}}} & metric của cấu hình quantization nền & layer sensitivity \\
+\ensuremath{N_b} & số mẫu latency trong benchmark & latency percentile \\
+\ensuremath{q_b} & mã bias ở scale tích & bias quantization \\
+\ensuremath{\mathbf{b}} & vector bias & linear layer \\
+\ensuremath{b_{\text{bit}}} & số bit mỗi tham số & model-size estimate \\
+\ensuremath{N_{\mathrm{cal}}} & số phần tử activation hữu hạn được observer ghi nhận & calibration statistics \\
+\ensuremath{x_{\max}} & biên trên khoảng thực được ánh xạ & affine parameter derivation \\
+\ensuremath{x_{\min}} & biên dưới khoảng thực được ánh xạ & affine parameter derivation \\
+\ensuremath{c} & chỉ số channel & quantization granularity \\
+\ensuremath{s_c} & hệ số tỷ lệ của channel c & per-channel quantization \\
+\ensuremath{\tau} & ngưỡng cắt đối xứng & range selection \\
+\ensuremath{n_{\text{col}}} & số cột và độ dài reduction & matrix-vector multiplication \\
+\ensuremath{C} & số yêu cầu hoàn thành & throughput measurement \\
+\ensuremath{\mathrm{cosim}} & độ tương đồng cosin & quantization metrics \\
+\ensuremath{D_e} & số phép xóa trong alignment tối ưu & ASR edit rate \\
+\ensuremath{D} & hàm dequantization theo cùng encoding & fake quantization \\
+\ensuremath{R_{\mathrm{err}}} & tỷ lệ lỗi edit ở mức từ hoặc ký tự & ASR edit rate \\
+\ensuremath{T_{\text{elapsed}}} & khoảng thời gian đo & throughput measurement \\
+\ensuremath{\widetilde{x}} & giá trị float sau quantize rồi dequantize & fake quantization \\
+\ensuremath{F} & số frame đầy đủ không padding & framing \\
+\ensuremath{H} & số mẫu dịch giữa hai frame kề nhau & framing \\
+\ensuremath{t} & chỉ số frame & STFT \\
+\ensuremath{L_{\text{frame}}} & số mẫu trong một frame & framing \\
+\ensuremath{k} & chỉ số bin tần số & STFT \\
+\ensuremath{q_x} & mã activation đầu vào & integer inference \\
+\ensuremath{s_x} & scale activation đầu vào & integer inference \\
+\ensuremath{\mathbf{x}} & vector activation đầu vào & linear layer \\
+\ensuremath{z_x} & zero-point activation đầu vào & integer inference \\
+\ensuremath{I} & số phép chèn trong alignment tối ưu & ASR edit rate \\
+\ensuremath{a_{\text{acc}}} & tổng integer đã trừ zero-point & integer inference \\
+\ensuremath{j} & chỉ số layer đang được thử & layer sensitivity \\
+\ensuremath{\Delta_j} & độ đổi metric khi thay cấu hình quantization của layer j & layer sensitivity \\
+\ensuremath{N_{\text{level}}} & số mức biểu diễn & uniform quantization interval \\
+\ensuremath{G[t,r]} & đặc trưng log-Mel tại frame t và dải r & log-Mel feature \\
+\ensuremath{C_{\mathrm{MAC}}} & số phép nhân--tích lũy & matrix-vector operation count \\
+\ensuremath{\mathrm{MAE}} & sai số tuyệt đối trung bình & quantization metrics \\
+\ensuremath{\mathbf{W}} & ma trận weight & linear layer \\
+\ensuremath{X_{\max}} & biên độ mã input sau trừ zero-point & accumulator bound \\
+\ensuremath{W_{\max}} & biên độ mã weight sau trừ zero-point & accumulator bound \\
+\ensuremath{E[t,r]} & năng lượng Mel tại frame t và dải r & Mel feature \\
+\ensuremath{epsilon} & ngưỡng sàn dương trước log & log-Mel feature \\
+\ensuremath{M} & số byte tối thiểu chứa tham số & model-size estimate \\
+\ensuremath{\mathrm{MSE}} & sai số bình phương trung bình & quantization metrics \\
+\ensuremath{T_{\text{new}}} & độ trễ đường chạy mới & speedup comparison \\
+\ensuremath{n_{\text{bit}}} & độ rộng số nguyên & integer range \\
+\ensuremath{T_{\text{old}}} & độ trễ đường chạy gốc & speedup comparison \\
+\ensuremath{T_{\mathrm{opt}}} & độ trễ của cấu hình được đánh giá & benchmark comparison \\
+\ensuremath{t_{(i)}} & latency nhỏ thứ i sau khi sắp tăng dần & latency percentile \\
+\ensuremath{q_y} & mã đầu ra & requantization \\
+\ensuremath{s_y} & scale đầu ra & requantization \\
+\ensuremath{\mathbf{y}} & vector đầu ra & linear layer \\
+\ensuremath{z_y} & zero-point đầu ra & requantization \\
+\ensuremath{N} & số tham số & model-size estimate \\
+\ensuremath{P} & số partition trong boundary & total latency decomposition \\
+\ensuremath{T_{\mathrm{part},i}} & thời gian thực thi partition thứ i & total latency decomposition \\
+\ensuremath{R_{\downarrow}} & phần trăm giảm từ baseline sang cấu hình mới & benchmark comparison \\
+\ensuremath{t_p} & latency tại phân vị p theo nearest-rank & latency percentile \\
+\ensuremath{p} & mức phân vị & nearest-rank percentile \\
+\ensuremath{r_p} & hạng một gốc của phân vị p & nearest-rank percentile \\
+\ensuremath{T_{\mathrm{proc}}} & thời gian xử lý trong boundary đo & RTF \\
+\ensuremath{e} & sai số giữa giá trị gốc và tái tạo & affine quantization \\
+\ensuremath{\Delta} & khoảng cách giữa hai mức & uniform quantization interval \\
+\ensuremath{Q} & hàm quantization theo encoding đã chốt & fake quantization \\
+\ensuremath{q} & mã nguyên sau quantization & affine quantization \\
+\ensuremath{q_{\max}} & mã nguyên lớn nhất & affine quantization \\
+\ensuremath{q_{\min}} & mã nguyên nhỏ nhất & affine quantization \\
+\ensuremath{b_{\text{bias}}} & giá trị bias thực & bias quantization \\
+\ensuremath{r_{\min}} & biên dưới khoảng thực & uniform quantization interval \\
+\ensuremath{R_{\mathrm{TF}}} & tỷ số thời gian xử lý trên thời lượng audio & RTF \\
+\ensuremath{r_{\max}} & biên trên khoảng thực & uniform quantization interval \\
+\ensuremath{x} & giá trị thực đầu vào quantization & affine quantization \\
+\ensuremath{\hat{x}} & giá trị thực tái tạo & affine quantization \\
+\ensuremath{k} & số hạng trong dot product & accumulator bound \\
+\ensuremath{N_{\mathrm{ref}}} & số đơn vị trong transcript tham chiếu & ASR edit rate \\
+\ensuremath{m} & số hàng và số output & matrix-vector multiplication \\
+\ensuremath{K_{\text{run}}} & số lượt inference chia sẻ cùng startup & amortized latency \\
+\ensuremath{N_{\text{metric}}} & số phần tử dùng tính metric & quantization metrics \\
+\ensuremath{i_{\text{sample}}} & chỉ số mẫu waveform & waveform \\
+\ensuremath{f_s} & số mẫu trong một giây & audio sampling \\
+\ensuremath{s} & hệ số tỷ lệ & affine quantization \\
+\ensuremath{T_{\mathrm{setup}}} & thời gian chuẩn bị được tính trong boundary & total latency decomposition \\
+\ensuremath{q_{\max}^{s}} & biên lớn nhất bù hai & signed integer range \\
+\ensuremath{q_{\min}^{s}} & biên nhỏ nhất bù hai & signed integer range \\
+\ensuremath{\rho} & hệ số tăng tốc & speedup comparison \\
+\ensuremath{\mathrm{SQNR}_{\mathrm{dB}}} & tỷ số tín hiệu trên nhiễu lượng tử theo decibel & quantization metrics \\
+\ensuremath{T_{\mathrm{start}}} & độ trễ khởi tạo được khấu hao & amortized latency \\
+\ensuremath{T_{\mathrm{steady}}} & độ trễ ổn định mỗi lượt & amortized latency \\
+\ensuremath{X[t,k]} & hệ số STFT phức tại frame t và bin k & STFT \\
+\ensuremath{S_{\text{sub}}} & số phép thay thế trong alignment tối ưu & ASR edit rate \\
+\ensuremath{\lambda} & số yêu cầu trên thời gian & throughput measurement \\
+\ensuremath{T_{\text{total}}} & độ trễ end-to-end một lượt chạy & total latency decomposition \\
+\ensuremath{R} & số lần truyền hoặc đồng bộ trong boundary & total latency decomposition \\
+\ensuremath{T_{\mathrm{xfer},j}} & thời gian truyền hoặc đồng bộ thứ j & total latency decomposition \\
+\ensuremath{q_{\max}^{u}} & biên lớn nhất không dấu & unsigned integer range \\
+\ensuremath{q_{\min}^{u}} & biên nhỏ nhất không dấu & unsigned integer range \\
+\ensuremath{m_j} & metric khi thay cấu hình layer j & layer sensitivity \\
+\ensuremath{x[i_{\text{sample}}]} & mẫu waveform tại chỉ số i\_sample & waveform \\
+\ensuremath{q_w} & mã weight & integer inference \\
+\ensuremath{s_w} & scale weight & integer inference \\
+\ensuremath{z_w} & zero-point weight & integer inference \\
+\ensuremath{w[m]} & hệ số cửa sổ tại vị trí m & STFT \\
+\ensuremath{z} & mã nguyên đại diện giá trị 0 & affine quantization \\
+\end{longtable}

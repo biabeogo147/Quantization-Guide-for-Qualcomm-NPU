@@ -1,0 +1,17 @@
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1.65cm,y=1cm,>=Latex]
+    \draw[->] (-0.4,0) -- (4.7,0) node[right]{mã nguyên $q$};
+    \foreach \q/\x in {0/-1.0,1/-0.5,2/0.0,3/0.5,4/1.0}{
+      \draw (\q,0.09)--(\q,-0.09);
+      \node[below] at (\q,-0.08) {\q};
+      \node[above] at (\q,0.12) {$\x$};
+    }
+    \node[above,align=center] at (2,0.75) {giá trị tái tạo $\hat{x}=s(q-z)$\\$s=0.5,\ z=2$};
+    \draw[very thick,blue!65!black] (0,-0.55)--(4,-0.55);
+    \draw[->,red!70!black] (2,-1.15)--(2,-0.65)
+      node[below=0.52cm,align=center]{zero-point: mã $2$\\đại diện số thực $0$};
+  \end{tikzpicture}
+  \caption{Ánh xạ affine giữa năm mã nguyên và năm mức thực cách nhau một scale.}
+  \label{fig:affine-quantization-map}
+\end{figure}

@@ -1,0 +1,23 @@
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    layer/.style={draw,rounded corners,align=center,minimum width=0.78\textwidth,
+                  minimum height=10mm},
+    flow/.style={-{Latex},thick},
+    node distance=5mm
+  ]
+    \node[layer,fill=blue!9] (identity) {1. Identity và provenance\\source, recipe, checksum, toolchain};
+    \node[layer,fill=cyan!10,above=of identity] (correct) {2. Correctness và quality\\tensor/token parity, WER/CER, validation protocol};
+    \node[layer,fill=green!10,above=of correct] (runtime) {3. Runtime compatibility\\artifact nạp được, shape/dtype/encoding hợp lệ};
+    \node[layer,fill=yellow!15,above=of runtime] (place) {4. Strict placement\\provider log, profile, fallback bị kiểm soát};
+    \node[layer,fill=orange!14,above=of place] (perf) {5. Performance và resource\\startup, p50/p95/p99, RTF, peak memory};
+    \node[layer,fill=red!10,above=of perf] (gate) {6. Acceptance gate\\mọi điều kiện bắt buộc cùng đạt};
+    \draw[flow] (identity)--(correct);
+    \draw[flow] (correct)--(runtime);
+    \draw[flow] (runtime)--(place);
+    \draw[flow] (place)--(perf);
+    \draw[flow] (perf)--(gate);
+  \end{tikzpicture}
+  \caption{Chuỗi bằng chứng triển khai. Mỗi lớp trả lời một câu hỏi riêng; lớp phía trên phụ thuộc nhưng không thay thế lớp phía dưới.}
+  \label{fig:evidence-layers}
+\end{figure}

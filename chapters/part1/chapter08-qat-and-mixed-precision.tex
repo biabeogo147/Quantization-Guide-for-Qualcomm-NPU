@@ -1,0 +1,137 @@
+\chapter{QAT, fake quantization và mixed precision}
+\label{chap:qat-and-mixed-precision}
+
+\section{Mục tiêu học tập}
+Sau chương này, người đọc có thể giải thích fake quantization mô phỏng điều gì; theo dõi một giá trị qua phép $D(Q(x))$; hiểu vì sao gradient qua rounding cần một xấp xỉ; mô tả layer sensitivity; đọc ký hiệu W8A8 và W8A16; và chọn hợp lý giữa PTQ, precision cao hơn, selective quantization và QAT. Mục tiêu không phải biến QAT thành lựa chọn mặc định, mà nhận ra nó giải quyết accuracy loss nào và không giải quyết ràng buộc phần cứng nào.
+
+\section{Kiến thức tiên quyết}
+Chương~\ref{chap:linear-quantization} đã định nghĩa quantization, dequantization và error. Chương~\ref{chap:integer-inference} đã phân biệt bit-width operand với accumulator. Chương~\ref{chap:ptq-and-calibration} đã xây dựng PTQ, calibration và validation. Người đọc chỉ cần trực giác rằng huấn luyện cập nhật parameter theo hướng làm một hàm loss giảm; phần đạo hàm dưới đây được giải thích tại chỗ.
+
+\section{Vấn đề cần giải quyết}
+PTQ giữ nguyên weight. Nếu một vài activation nằm sát ranh giới rounding hoặc một layer khuếch đại quantization error, thay calibration có thể không đủ. Ta muốn cho mô hình ``nhìn thấy'' noise trong lúc cập nhật weight. Nhưng round tạo đầu ra bậc thang: thay đổi rất nhỏ ở input thường không đổi mã, còn tại ranh giới mã thì hàm nhảy. Đạo hàm thật vì thế bằng không ở hầu hết điểm và không xác định tại điểm nhảy, khiến gradient thông thường không truyền hữu ích. Đồng thời, quantize toàn graph ở cùng bit-width có thể hy sinh chất lượng không cần thiết.
+
+\section{Khái niệm mới}
+\label{term:qat}\FirstTerm{qat}{Quantization-Aware Training (huấn luyện nhận biết lượng tử hóa, viết tắt là QAT)} là quá trình huấn luyện trong đó đường forward mô phỏng quantization noise để parameter thích nghi với sai số sẽ gặp khi triển khai. QAT có thể bắt đầu từ đầu hoặc tiếp tục từ checkpoint; fine-tune một mô hình đã huấn luyện với learning rate nhỏ hơn là workflow thường gặp, không phải một phần bắt buộc của định nghĩa.
+
+\label{term:fake-quantization}\FirstTerm{fake-quantization}{Fake quantization (lượng tử hóa giả lập)} thực hiện quantize rồi dequantize trong graph huấn luyện, trong khi tensor lưu và phép tính chính vẫn thường là float. Đầu ra nằm trên lưới lượng tử nên mang rounding/clipping error, nhưng framework vẫn có thể chạy backward.
+
+\label{term:ste}\FirstTerm{ste}{Straight-Through Estimator (bộ ước lượng truyền thẳng, viết tắt là STE)} là quy ước thay đạo hàm không hữu ích của phép làm tròn bằng một đạo hàm xấp xỉ để gradient đi qua; cách viết tiếng Anh ``straight-through'' nhấn mạnh gradient được truyền thẳng. STE là heuristic tối ưu, không phải khẳng định đạo hàm thật của rounding bằng một \cite{bengio2013estimating}.
+
+\label{term:layer-sensitivity}\FirstTerm{layer-sensitivity}{Layer sensitivity (độ nhạy theo layer)} là mức metric thay đổi khi cấu hình quantization của một layer được đổi riêng trong khi các phần khác giữ theo baseline. Thử nghiệm có thể bật chỉ một quantizer, tắt chỉ một quantizer, hoặc tăng precision của một layer.
+
+\label{term:mixed-precision}\FirstTerm{mixed-precision}{Mixed precision (độ chính xác hỗn hợp)} là cấu hình dùng nhiều bit-width hoặc dtype trong cùng graph. \label{term:w8a8}\FirstTerm{w8a8}{Weight 8-bit Activation 8-bit (weight 8 bit, activation 8 bit, viết tắt là W8A8)} mô tả weight và activation đều tám bit. \label{term:w8a16}\FirstTerm{w8a16}{Weight 8-bit Activation 16-bit (weight 8 bit, activation 16 bit, viết tắt là W8A16)} giữ weight tám bit nhưng tăng activation lên mười sáu bit. Hai ký hiệu không nói accumulator rộng bao nhiêu, signedness là gì, scale per-tensor hay per-channel, hoặc operator nào thực sự chạy trên NPU.
+
+\section{Giải thích trực giác}
+Fake quantization giống cho người tập lái đi qua một con đường có gờ giảm tốc nhưng vẫn ở sân tập. Forward pass chịu những nấc mà triển khai quantized sẽ tạo; backward pass dùng một lối đi xấp xỉ để chỉ ra nên đổi weight theo hướng nào. Nếu sân tập đặt gờ khác đường thật---khác bit-width, range, rounding hoặc clipping---mô hình thích nghi với sai bài toán.
+
+Layer sensitivity giống kiểm tra từng mắt xích. Khi toàn bộ graph W8A8 làm metric giảm, chưa biết layer nào gây ra. Giữ mọi layer W8A8 rồi nâng riêng layer $j$ lên W8A16 cho biết lợi ích cục bộ trong context toàn graph. Hình~\ref{fig:qat-fake-quantization} tách đường forward có fake quantization khỏi đường backward dùng STE.
+
+\input{figures/part1/qat-fake-quantization}
+
+\section{Giải thích toán học}
+Gọi \Symbol{real-value}{x} là activation hoặc weight float trước quantization, có miền và đơn vị đã định nghĩa ở Chương~\ref{chap:linear-quantization}. \label{sym:quantize-function}\FirstSymbol{quantize-function}{Q} là hàm quantization dùng một encoding đã chốt; đầu ra là mã nguyên không thứ nguyên. \label{sym:dequantize-function}\FirstSymbol{dequantize-function}{D} là hàm dequantization theo cùng encoding; đầu ra float có cùng đơn vị với $x$. \label{sym:fake-quantized-value}\FirstSymbol{fake-quantized-value}{\widetilde{x}} là giá trị fake-quantized:
+\begin{equation}
+  \widetilde{x}=D(Q(x)).
+  \label{eq:fake-quantization}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x\): tensor float trước fake quantization;
+  \item \(Q\): hàm quantization tạo mã nguyên;
+  \item \(D\): hàm dequantization theo cùng encoding;
+  \item \(\widetilde{x}\): tensor float sau khi mô phỏng quantization.
+\end{itemize}
+\FormulaMeaning Ghép \(Q\) và \(D\) đưa rounding/clipping noise vào forward pass nhưng vẫn trả tensor float cho operator kế tiếp.
+\FormulaConditions \(Q\) và \(D\) phải dùng cùng encoding để mô phỏng một biên quantization nhất quán.
+
+Nếu $x$ nằm giữa hai threshold của round và chưa bị clip, $Q(x)$ không đổi khi $x$ thay đổi rất nhỏ. Đạo hàm thật của $\widetilde{x}$ theo $x$ vì vậy bằng $0$ gần như khắp nơi; tại threshold nó không xác định. Một STE thường dùng xấp xỉ
+\begin{equation}
+  \frac{\partial\widetilde{x}}{\partial x}\approx
+  \begin{cases}
+    1, & x\ \text{nằm trong clipping range},\\
+    0, & x\ \text{nằm ngoài clipping range}.
+  \end{cases}
+  \label{eq:ste-approximation}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\partial\widetilde{x}/\partial x\): độ nhạy cục bộ của output fake-quantized đối với input;
+  \item nhánh \(1\): gradient được truyền qua trong miền chưa bão hòa;
+  \item nhánh \(0\): gradient bị chặn ngoài clipping range.
+\end{itemize}
+\FormulaMeaning STE thay đạo hàm thật không hữu ích của phép làm tròn bằng một đạo hàm xấp xỉ để backward pass có tín hiệu cập nhật.
+\FormulaConditions Đây là heuristic; implementation có thể dùng gradient hoặc cách xử lý biên khác và phải công bố trong QAT recipe.
+
+Rounding trong forward vẫn tuân quy ước encoding. Overflow có thể xuất hiện trong operator float hoặc gradient nếu giá trị không hữu hạn, còn clipping trong $Q$ tạo vùng bão hòa. STE không hoàn tác giá trị đã clip và không bảo đảm tối ưu hội tụ. Nó chỉ cung cấp tín hiệu cập nhật xấp xỉ.
+
+Để định lượng sensitivity, gọi \label{sym:layer-index}\FirstSymbol{layer-index}{j} là chỉ số layer nguyên dương, \label{sym:baseline-metric}\FirstSymbol{baseline-metric}{m_{\mathrm{base}}} là metric của cấu hình quantization nền, và \label{sym:variant-metric}\FirstSymbol{variant-metric}{m_j} là metric khi chỉ thay cấu hình layer $j$. Cả hai là float và có đơn vị của metric, chẳng hạn điểm phần trăm accuracy hoặc WER. Gọi \label{sym:layer-sensitivity-score}\FirstSymbol{layer-sensitivity-score}{\Delta_j} là hiệu:
+\begin{equation}
+  \Delta_j=m_j-m_{\mathrm{base}}.
+  \label{eq:layer-sensitivity}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(\Delta_j\): thay đổi metric khi chỉ đổi cấu hình layer \(j\);
+  \item \(m_j\): metric của biến thể layer \(j\);
+  \item \(m_{\mathrm{base}}\): metric của cấu hình nền.
+\end{itemize}
+\FormulaMeaning Phép trừ giữ nguyên đơn vị metric và cô lập tác động quan sát được của một thay đổi cục bộ.
+\FormulaConditions Chỉ so các cấu hình trên cùng dataset, metric và protocol; dấu phải được diễn giải theo chiều ``cao hơn tốt hơn'' hay ``thấp hơn tốt hơn'' của metric.
+
+\section{Ví dụ số cụ thể}
+Chọn $x=0.26$, $s=0.1$, $z=0$, $q_{\min}=-8$, $q_{\max}=7$, và rounding ties-to-even. Forward fake quantization thực hiện:
+\begin{align*}
+  Q(0.26)
+  &=\operatorname{clip}(\operatorname{round}(0.26/0.1),-8,7)\\
+  &=\operatorname{clip}(3,-8,7)=\ExampleFakeQuantInputCode,\\
+  \widetilde{x}=D(3)&=0.1(3-0)=\ExampleFakeQuantInputReconstructed.
+\end{align*}
+Error theo quy ước $e=x-\widetilde{x}$ là $0.26-0.3=\ExampleFakeQuantInputError$. Forward vì thế thật sự nhìn thấy giá trị $0.3$, không phải $0.26$. Nếu $x$ ở trong clipping range, STE của Công thức~\eqref{eq:ste-approximation} truyền gradient xấp xỉ với hệ số $1$. Nếu $x=2.0$, mã trước clip là $20$ rồi bị clip xuống $7$; nhánh STE minh họa cho gradient bằng $0$. Con số $0$ là quy ước backward, không thay đổi việc output forward bị bão hòa tại $0.7$.
+
+Bảng~\ref{tab:mixed-precision-decision-example} là một kịch bản giả định trên cùng validation set và cùng runtime target. Các điểm metric là dữ liệu thử nghiệm giả định, không phải dự đoán toán học.
+\begin{table}[htbp]
+  \centering
+  \caption{Kịch bản quyết định từ PTQ đến QAT; số liệu chỉ minh họa.}
+  \label{tab:mixed-precision-decision-example}
+  \begin{tabularx}{\linewidth}{@{}lcl>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Cấu hình & Metric & Chi phí tương đối & Diễn giải \\
+    \midrule
+    FP32 baseline & 95 & cao & mốc chất lượng \\
+    PTQ W8A8 & 88 & thấp & chưa đạt gate \\
+    PTQ W8A16 & 93 & trung bình & activation precision hữu ích \\
+    selective W8A16 & 94 & giữa hai mức & chỉ nâng layer nhạy \\
+    QAT W8A8 & 94 & inference thấp; development cao & weight thích nghi noise \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+Nếu target chỉ hỗ trợ W8A8 cho operator đang xét, dòng W8A16 không phải ứng viên dù metric tốt. Nếu QAT W8A8 đạt chất lượng nhưng export dùng encoding khác training, kết quả bảng không chuyển thành bằng chứng deployment. AIMET QuantSim mô phỏng quantization trên phần cứng float và AIMET mô tả QAT là fine-tune trong quantization noise; artifact vẫn phải được export rồi kiểm tra trên target \cite{aimetQuantSim,aimetQat}.
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Fake quantization dùng kernel số nguyên của NPU trong forward pass.\par
+        \textbf{Đính chính:} Phần lớn phép tính mô phỏng vẫn có thể là float.
+  \item \textbf{Hiểu nhầm:} STE là đạo hàm chính xác của round.\par
+        \textbf{Đính chính:} STE là xấp xỉ; kết quả phụ thuộc recipe, learning rate, clipping và khởi tạo encoding.
+  \item \textbf{Hiểu nhầm:} QAT sửa được mọi ràng buộc backend.\par
+        \textbf{Đính chính:} QAT không làm operator unsupported thành supported, không hợp lệ hóa dynamic shape và không xóa chi phí transfer.
+  \item \textbf{Hiểu nhầm:} W8A16 mô tả đầy đủ contract số học.\par
+        \textbf{Đính chính:} Ký hiệu này không cho biết signedness, granularity, accumulator hoặc output dtype.
+  \item \textbf{Hiểu nhầm:} Mixed precision luôn có lợi.\par
+        \textbf{Đính chính:} Đổi dtype có thể chèn conversion hoặc phá fusion.
+  \item \textbf{Hiểu nhầm:} MSE theo layer tỷ lệ trực tiếp với metric nhiệm vụ.\par
+        \textbf{Đính chính:} Layer có MSE lớn chưa chắc làm metric nhiệm vụ giảm lớn, còn sai số nhỏ ở output quyết định có thể đổi dự đoán.
+  \item \textbf{Hiểu nhầm:} Metric QAT simulation thay thế validation artifact trên thiết bị.\par
+        \textbf{Đính chính:} Artifact export vẫn phải được kiểm tra bằng runtime đích.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+AIMET 2.31.0, là phiên bản trang tài liệu ``latest'' được truy cập ngày 2026-07-22, mô tả QuantSim chèn quantization simulation và export encoding; trang feature liệt kê W8A8, W8A16 cùng mixed-precision workflow trong phạm vi công cụ AIMET \cite{aimetQuantSim,aimetFeatures}. Đây là khả năng của công cụ, không phải support matrix cho mọi SoC, backend, operator hay shape. Runtime đích vẫn phải chấp nhận đúng bit-width, signedness, granularity, axis và conversion giữa các partition.
+
+Với NPU, training configuration nên bám contract triển khai: cùng clipping range, rounding đủ gần, weight/activation precision và vị trí quantizer. Nếu target không hỗ trợ một cấu hình, QAT không thể biến nó thành supported. Chương~\ref{chap:accelerator-constraints} xây checklist operator--dtype--shape--encoding và bằng chứng placement; chương hiện tại không chọn layer cụ thể của project.
+
+\section{Tóm tắt chương}
+Fake quantization ghép dequantization sau quantization để đưa noise vào forward float. STE truyền gradient xấp xỉ qua rounding nhưng không phải đạo hàm thật. QAT cập nhật weight trong noise; sensitivity tìm layer cần chú ý; mixed precision dành precision cao hơn cho vùng nhạy. W8A8 và W8A16 chỉ mô tả bit-width weight/activation. Mọi cấu hình vẫn phải khớp contract của backend và được xác minh trên artifact export.
+
+\section{Thuật ngữ mới của chương}
+Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

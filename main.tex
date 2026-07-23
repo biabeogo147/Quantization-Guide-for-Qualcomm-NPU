@@ -1,0 +1,37 @@
+% !TeX program = lualatex
+\documentclass[11pt,oneside,openany]{book}
+
+\input{preamble/packages}
+\input{preamble/report-style}
+\input{preamble/commands}
+\input{examples/generated-values}
+\addbibresource{references/references.bib}
+
+\begin{document}
+
+\frontmatter
+\input{frontmatter/titlepage}
+\tableofcontents
+\listoffigures
+\listoftables
+
+\mainmatter
+\part{Nền tảng quantization cho inference và Qualcomm NPU}
+\input{chapters/part1/chapter01-inference-motivation}
+\input{chapters/part1/chapter02-number-representation}
+\input{chapters/part1/chapter03-tensor-computation}
+\input{chapters/part1/chapter04-linear-quantization}
+\input{chapters/part1/chapter05-range-and-granularity}
+\input{chapters/part1/chapter06-integer-inference}
+\input{chapters/part1/chapter07-ptq-and-calibration}
+\input{chapters/part1/chapter08-qat-and-mixed-precision}
+\input{chapters/part1/chapter09-accelerator-constraints}
+\input{chapters/part1/chapter10-asr-quantization}
+\input{chapters/part1/chapter11-evaluation-and-decision}
+
+\backmatter
+\input{glossary/generated-glossary}
+\input{glossary/generated-symbol-table}
+\printbibliography[heading=bibintoc,title={Tài liệu tham khảo}]
+
+\end{document}

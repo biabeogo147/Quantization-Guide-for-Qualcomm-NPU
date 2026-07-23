@@ -1,0 +1,152 @@
+\chapter{Biểu diễn số và sai số số học}
+\label{chap:number-representation}
+
+\section{Mục tiêu học tập}
+Người đọc sẽ chuyển đổi được các ví dụ nhị phân nhỏ, xác định miền số nguyên không dấu và có dấu bù hai, phân biệt số nguyên với dấu phẩy động, tính độ phân giải đều, và nhận diện rounding, clipping, saturation, overflow và underflow trong một đường inference.
+
+\section{Kiến thức tiên quyết}
+Cần phép lũy thừa \(2^n\), khoảng số và các khái niệm tham số, inference, quantization của Chương~\ref{chap:inference-motivation}. Chương này không giả định kiến thức về chuẩn phần cứng cụ thể.
+
+\section{Vấn đề cần giải quyết}
+Máy tính lưu một số bằng hữu hạn bit nên không thể biểu diễn mọi số thực. Khi đổi định dạng, giá trị có thể bị làm tròn, chặn ở biên hoặc diễn giải sai dấu. Muốn đánh giá quantization, trước hết phải biết ``mã bit nào có nghĩa gì'', ``khoảng nào biểu diễn được'' và ``khoảng cách giữa hai mức là bao nhiêu''.
+
+\section{Khái niệm mới}
+\label{term:bit}\FirstTerm{bit}{Bit (chữ số nhị phân)} là đơn vị thông tin nhận một trong hai giá trị \(0\) hoặc \(1\).
+\label{term:byte}\FirstTerm{byte}{Byte (nhóm tám bit)} là đơn vị lưu trữ gồm đúng tám bit trong ngữ cảnh của sách này.
+\label{term:binary}\FirstTerm{binary}{Binary representation (biểu diễn nhị phân)} là cách viết số bằng các lũy thừa của \(2\).
+\label{term:unsigned-integer}\FirstTerm{unsigned-integer}{Unsigned integer (số nguyên không dấu)} dùng toàn bộ bit cho độ lớn không âm.
+\label{term:signed-integer}\FirstTerm{signed-integer}{Signed integer (số nguyên có dấu)} biểu diễn cả giá trị âm và không âm.
+\label{term:twos-complement}\FirstTerm{twos-complement}{Two's complement (mã bù hai)} là quy ước số nguyên có dấu trong đó trọng số bit cao nhất là âm và phép cộng dùng cùng mạch với số không dấu.
+\label{term:data-type}\FirstTerm{data-type}{Data type (kiểu dữ liệu, viết tắt là dtype)} quy định cách diễn giải bit và các phép toán hợp lệ.
+
+\Term{int8}{INT8} có miền bù hai từ \(-128\) đến \(127\).
+\label{term:uint8}\FirstTerm{uint8}{UINT8 (số nguyên không dấu 8 bit)} có miền từ \(0\) đến \(255\).
+\label{term:int16}\FirstTerm{int16}{INT16 (số nguyên có dấu 16 bit)} có miền bù hai từ \(-32\,768\) đến \(32\,767\).
+\Term{fp16}{FP16} là dtype dấu phẩy động 16 bit đã giới thiệu ở Chương~\ref{chap:inference-motivation}.
+\Term{fp32}{FP32} là dtype dấu phẩy động 32 bit đã giới thiệu ở Chương~\ref{chap:inference-motivation}.
+
+\label{term:fixed-point}\FirstTerm{fixed-point}{Fixed-point number (số dấu phẩy cố định)} dùng một hệ số tỷ lệ cố định để diễn giải mã nguyên; khoảng cách giữa các mức liền kề là đều.
+\label{term:floating-point}\FirstTerm{floating-point}{Floating-point number (số dấu phẩy động)} biểu diễn độ lớn theo thang lũy thừa, vì vậy độ phân giải thay đổi theo vùng giá trị.
+\label{term:sign-field}\FirstTerm{sign-field}{Sign (trường dấu)} cho biết dấu của số.
+\label{term:exponent-field}\FirstTerm{exponent-field}{Exponent (trường số mũ)} chọn thang độ lớn.
+\label{term:significand}\FirstTerm{significand}{Significand (phần định trị)} giữ các chữ số có nghĩa. Ba phần này là mô hình khái niệm; bố cục bit, giá trị đặc biệt và quy tắc chính xác phụ thuộc chuẩn. Phân tích kinh điển về số dấu phẩy động và rounding được trình bày bởi Goldberg \cite{goldberg1991floatingpoint}; sách không suy đoán bố cục IEEE cụ thể khi chưa viện dẫn tiêu chuẩn.
+
+\label{term:range}\FirstTerm{range}{Representable range (miền biểu diễn)} là tập giá trị nhỏ nhất đến lớn nhất mà dtype chứa được.
+\label{term:resolution}\FirstTerm{resolution}{Resolution (độ phân giải)} là khoảng cách giữa hai mức biểu diễn kề nhau tại vùng đang xét.
+\label{term:rounding}\FirstTerm{rounding}{Rounding (làm tròn)} chọn một mã hữu hạn khi giá trị nằm giữa các mức; các chế độ gồm hướng về \(0\), hướng về \(+\infty\), hướng về \(-\infty\), gần nhất với quy tắc xử lý điểm hòa.
+\label{term:ties-to-even}\FirstTerm{ties-to-even}{Round to nearest, ties to even (làm tròn gần nhất, điểm hòa về số chẵn)} chọn mức gần nhất và, khi cách đều hai mức, chọn mức có mã chẵn; ví dụ \(2.5\mapsto\ExampleTiesEvenTwoFive\), \(3.5\mapsto\ExampleTiesEvenThreeFive\).
+\label{term:clipping}\FirstTerm{clipping}{Clipping (cắt ngưỡng)} là phép giới hạn giá trị vào một khoảng đã chọn.
+\label{term:saturation}\FirstTerm{saturation}{Saturation (bão hòa)} là hành vi trả về đúng biên dtype khi kết quả vượt miền.
+\label{term:overflow}\FirstTerm{overflow}{Overflow (tràn trên)} xảy ra khi độ lớn kết quả vượt khả năng biểu diễn; kết quả có thể bão hòa, cuộn vòng hoặc báo lỗi tùy phép toán.
+\label{term:underflow}\FirstTerm{underflow}{Underflow (tràn dưới)} trong dấu phẩy động xảy ra khi một giá trị khác \(0\) quá nhỏ về độ lớn để được biểu diễn bình thường và có thể trở thành mức rất nhỏ hoặc \(0\).
+
+\input{figures/part1/numeric-formats}
+Hình~\ref{fig:numeric-formats} đối chiếu cấu trúc ở mức khái niệm, không thay cho đặc tả dtype.
+
+\section{Giải thích trực giác}
+Với \(n\) bit có \(2^n\) mẫu bit. Dạng không dấu đặt các mẫu lên trục từ \(0\) đi lên. Bù hai dành nửa trục cho số âm; vì có số \(0\), phía âm dài hơn phía dương một giá trị. Dấu phẩy cố định giống thước có vạch cách đều. Dấu phẩy động giống nhiều thước: vạch dày gần \(0\), thưa hơn ở độ lớn cao. Quantization chọn một chiếc thước hữu hạn, sau đó làm tròn và cắt các giá trị nằm ngoài thước.
+
+\section{Giải thích toán học}
+Miền của số nguyên không dấu được xác định bởi độ rộng bit:
+\begin{equation}
+  q\in[q_{\min}^{u},q_{\max}^{u}]
+  =[0,2^{n_{\text{bit}}}-1].
+  \label{eq:unsigned-range}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(q\): mã số nguyên không dấu, không thứ nguyên;
+  \item \label{sym:number-bits}\FirstSymbol{number-bits}{n_{\text{bit}}}: độ rộng số nguyên, đơn vị bit;
+  \item \label{sym:unsigned-min}\FirstSymbol{unsigned-min}{q_{\min}^{u}} và \label{sym:unsigned-max}\FirstSymbol{unsigned-max}{q_{\max}^{u}}: hai biên mã không dấu.
+\end{itemize}
+\FormulaMeaning Có \(2^{n_{\text{bit}}}\) mẫu bit; đánh số từ \(0\) nên mã cuối là \(2^{n_{\text{bit}}}-1\).
+\FormulaConditions \(n_{\text{bit}}\) phải là số nguyên dương.
+
+Với biểu diễn bù hai, miền signed có dạng:
+\begin{equation}
+  q\in[q_{\min}^{s},q_{\max}^{s}]
+  =[-2^{n_{\text{bit}}-1},2^{n_{\text{bit}}-1}-1].
+  \label{eq:signed-range}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(q\): mã số nguyên signed, không thứ nguyên;
+  \item \(n_{\text{bit}}\): độ rộng số nguyên đã định nghĩa ở Công thức~\eqref{eq:unsigned-range};
+  \item \label{sym:signed-min}\FirstSymbol{signed-min}{q_{\min}^{s}} và \label{sym:signed-max}\FirstSymbol{signed-max}{q_{\max}^{s}}: hai biên mã bù hai.
+\end{itemize}
+\FormulaMeaning Một nửa số mã dành cho số âm; nửa còn lại chứa \(0\) và các số dương, nên biên âm có độ lớn lớn hơn biên dương một đơn vị.
+\FormulaConditions Công thức chỉ áp dụng cho biểu diễn bù hai với \(n_{\text{bit}}>0\).
+
+Bước lượng tử đều chia một miền thực thành các khoảng bằng nhau:
+\begin{equation}
+  \Delta=\frac{r_{\max}-r_{\min}}{N_{\text{level}}-1}.
+  \label{eq:uniform-resolution}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \label{sym:quant-step}\FirstSymbol{quant-step}{\Delta}: khoảng cách giữa hai mức kề nhau, cùng đơn vị với đại lượng thực;
+  \item \label{sym:real-lower}\FirstSymbol{real-lower}{r_{\min}} và \label{sym:real-upper}\FirstSymbol{real-upper}{r_{\max}}: hai biên của miền thực;
+  \item \label{sym:level-count}\FirstSymbol{level-count}{N_{\text{level}}}: số mức, là số nguyên không thứ nguyên.
+\end{itemize}
+\FormulaMeaning Miền dài \(r_{\max}-r_{\min}\) có \(N_{\text{level}}-1\) khoảng con giữa \(N_{\text{level}}\) mức.
+\FormulaConditions Cần \(r_{\max}>r_{\min}\) và \(N_{\text{level}}\ge2\).
+
+Sau khi có bước lượng tử, giá trị thực được ánh xạ sang mức gần nhất:
+\begin{equation}
+  k=\operatorname{clip}\!\left(
+    \operatorname{round}\!\left(\frac{x-r_{\min}}{\Delta}\right),
+    0,N_{\text{level}}-1
+  \right),
+  \qquad
+  \widehat{x}=r_{\min}+k\Delta.
+  \label{eq:uniform-level-map}
+\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \(x\) và \(\widehat{x}\): giá trị thực gốc và giá trị tái tạo, cùng đơn vị;
+  \item \(k\): chỉ số mức nguyên trong \([0,N_{\text{level}}-1]\);
+  \item \(r_{\min}\), \(\Delta\) và \(N_{\text{level}}\): các tham số đã định nghĩa ở Công thức~\eqref{eq:uniform-resolution}.
+\end{itemize}
+\FormulaMeaning Phép trừ \(r_{\min}\) dịch gốc về \(0\); phép chia cho \(\Delta\) đổi sang chỉ số mức; round chọn mức gần nhất; clip giới hạn mã; phép tái tạo đưa mã trở lại miền thực.
+\FormulaConditions Giá trị ngoài \([r_{\min},r_{\max}]\) bị clipping; sai số rounding trong miền không quá \(\Delta/2\) khi dùng mức gần nhất, còn điểm hòa phụ thuộc quy tắc làm tròn.
+
+\section{Ví dụ số cụ thể}
+Số \(5\) ở tám bit là \(\mathtt{\ExampleTwosComplementPositiveFiveBits}_2\). Để tạo \(-5\) theo bù hai, đảo bit rồi cộng \(1\), thu được \(\mathtt{\ExampleTwosComplementNegativeFiveBits}_2\). Giá trị \(127\) là \(\mathtt{\ExampleTwosComplementPositiveMaxBits}_2\), biên dương INT8. Mẫu \(\mathtt{\ExampleTwosComplementAllOnesBits}_2\) là \(\ExampleUintEightMaximum\) nếu đọc UINT8 nhưng là \(\ExampleTwosComplementAllOnesDecoded\) nếu giải mã INT8; bit không đổi, dtype đổi.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh miền của ba kiểu số nguyên.}
+  \label{tab:integer-ranges}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Dtype & Số bit & Nhỏ nhất & Lớn nhất \tabularnewline
+    \midrule
+    UINT8 & 8 & 0 & \ExampleUintEightMaximum \tabularnewline
+    INT8 & 8 & \ExampleIntEightMinimum & \ExampleIntEightMaximum \tabularnewline
+    INT16 & 16 & \num{\ExampleIntOneSixMinimum} & \num{\ExampleIntOneSixMaximum} \tabularnewline
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Với \(n_{\text{bit}}=8\), Công thức~\eqref{eq:unsigned-range} cho \([0,\ExampleUintEightMaximum]\), còn Công thức~\eqref{eq:signed-range} cho \([\ExampleIntEightMinimum,\ExampleIntEightMaximum]\). Với \(r_{\min}=-1\), \(r_{\max}=1\) và \(N_{\text{level}}=5\), Công thức~\eqref{eq:uniform-resolution} cho \(\Delta=(1-(-1))/(5-1)=\ExampleUniformStep\).
+Bảng~\ref{tab:integer-ranges} cho thấy tăng từ 8 lên 16 bit mở rộng miền mạnh, nhưng cũng tăng byte trên mỗi phần tử. FP16/FP32 không nên so chỉ bằng một bước đều: độ phân giải dấu phẩy động thay đổi theo số mũ.
+
+\section{Trường hợp thường gây hiểu nhầm}
+\begin{itemize}
+  \item \textbf{Hiểu nhầm:} Chọn miền, clipping và saturation là cùng một thao tác.\par
+        \textbf{Đính chính:} Chọn miền xác định hai ngưỡng; clipping ánh xạ giá trị ngoài ngưỡng về biên gần nhất; saturation là hành vi trả về biên dtype khi phép toán vượt miền.
+  \item \textbf{Hiểu nhầm:} Overflow luôn dẫn đến saturation.\par
+        \textbf{Đính chính:} Một phép cộng số nguyên có thể cuộn vòng nếu đặc tả quy định như vậy.
+  \item \textbf{Hiểu nhầm:} FP16 chỉ là FP32 bị cắt đôi số bit.\par
+        \textbf{Đính chính:} Cách mã hóa và rounding phải tuân theo dtype hoặc chuẩn cụ thể.
+  \item \textbf{Hiểu nhầm:} Một bit pattern luôn biểu diễn cùng một số.\par
+        \textbf{Đính chính:} Cùng \(\mathtt{\ExampleTwosComplementAllOnesBits}_2\) có thể là \(\ExampleUintEightMaximum\) hoặc \(\ExampleTwosComplementAllOnesDecoded\); phải đọc kèm dtype.
+  \item \textbf{Hiểu nhầm:} Underflow là giá trị âm vượt biên dưới.\par
+        \textbf{Đính chính:} Underflow mô tả độ lớn quá nhỏ để biểu diễn theo cách thông thường.
+\end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Trong inference quantized, weight hoặc activation thường dùng INT8/UINT8, tích được cộng vào kiểu rộng hơn để tránh overflow. Backend có thể yêu cầu signedness, rounding mode và saturation cụ thể; chọn đúng tên operator nhưng sai dtype vẫn có thể làm operator rơi về CPU. Vì vậy metadata dtype và các biên trong Công thức~\eqref{eq:unsigned-range}--\eqref{eq:signed-range} là một phần của tính đúng đắn, không chỉ là tối ưu.
+
+\section{Tóm tắt chương}
+Bit pattern chỉ có nghĩa khi đi cùng dtype. Miền không dấu \(n\) bit là \(0\) đến \(2^n-1\); miền bù hai là \(-2^{n-1}\) đến \(2^{n-1}-1\). Dấu phẩy cố định có bước đều, dấu phẩy động thay đổi độ phân giải theo độ lớn. Rounding, clipping, saturation, overflow và underflow phải được phân biệt khi theo dõi sai số inference.

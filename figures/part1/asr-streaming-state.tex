@@ -1,0 +1,29 @@
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.98\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=8mm and 9mm,
+    box/.style={draw,rounded corners,align=center,minimum height=9mm,minimum width=23mm},
+    flow/.style={-{Latex},thick},
+    state/.style={-{Latex},thick,dashed,blue!65!black}
+  ]
+    \node[box,fill=blue!8] (wave) {waveform};
+    \node[box,fill=blue!8,right=of wave] (front) {frame $\to$ STFT\\$\to$ log-Mel};
+    \node[box,fill=green!10,right=of front] (chunk) {feature\\chunk $t$};
+    \node[box,fill=orange!12,right=of chunk] (enc) {streaming\\encoder};
+    \node[box,fill=purple!10,right=of enc] (out) {encoder\\output};
+    \node[box,fill=yellow!16,below=of enc] (statein) {state $t$};
+    \node[box,fill=yellow!16,right=of statein] (stateout) {state $t+1$};
+    \draw[flow] (wave)--(front);
+    \draw[flow] (front)--(chunk);
+    \draw[flow] (chunk)--(enc);
+    \draw[flow] (enc)--(out);
+    \draw[state] (statein)--(enc);
+    \draw[state] (enc)--(stateout);
+    \draw[state] (stateout.south) to[out=-90,in=-90,looseness=1.5]
+      node[below,align=center,font=\scriptsize]{đưa sang chunk kế tiếp} (statein.south);
+  \end{tikzpicture}
+  }
+  \caption{Hai boundary trong ASR streaming: frontend tạo feature chunk; graph streaming nhận cả chunk và state rồi sinh state mới. Calibration cần quan sát đúng boundary và state đại diện.}
+  \label{fig:asr-streaming-state}
+\end{figure}
