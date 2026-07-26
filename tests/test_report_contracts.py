@@ -63,6 +63,10 @@ class ReportStructureTests(unittest.TestCase):
         self.assertIn(r"\setmainfont{Libertinus Serif}", packages)
         self.assertIn(r"\setmathfont{Libertinus Math}", packages)
 
+    def test_report_style_disables_paragraph_indentation(self) -> None:
+        style = (ROOT / "preamble" / "report-style.tex").read_text(encoding="utf-8")
+        self.assertIn(r"\setlength{\parindent}{0pt}", style)
+
     def test_canonical_chapter_titles_have_no_optional_variant(self) -> None:
         for filename, title in CANONICAL_TITLES.items():
             source = (CHAPTERS / filename).read_text(encoding="utf-8")
@@ -132,6 +136,27 @@ class SymbolAndBackMatterTests(unittest.TestCase):
         self.assertIn(r'\label{chap:glossary}', generator)
         self.assertIn(r'\label{chap:symbols}', generator)
         self.assertIn(r"\RaggedRight\arraybackslash", generator)
+
+    def test_numeric_formats_keeps_descriptions_outside_bit_boxes(self) -> None:
+        source = (ROOT / "figures" / "part1" / "numeric-formats.tex").read_text(encoding="utf-8")
+
+        def coordinate(name: str) -> float:
+            match = re.search(rf"\\def\\{name}\{{([0-9.]+)\}}", source)
+            self.assertIsNotNone(match, f"missing coordinate {name}")
+            return float(match.group(1))
+
+        bit_start = coordinate("bitStartX")
+        bit_width = coordinate("bitWidth")
+        description_x = coordinate("descriptionX")
+        self.assertGreater(description_x, bit_start + 8 * bit_width)
+        self.assertIn("mã bù hai", source)
+        self.assertIn("bit cao nhất mang trọng số âm", source)
+        self.assertIn("độ lớn không dấu", source)
+        self.assertIn(r"\label{fig:numeric-formats}", source)
+        self.assertIn(
+            r"\caption{Sơ đồ khái niệm của định dạng nguyên và dấu phẩy động. Các vùng ở hàng cuối chỉ thể hiện ba vai trò, không biểu thị số bit của một định dạng cụ thể. Bù hai không tách thành trường dấu và trường độ lớn: bit cao nhất tham gia trực tiếp với trọng số âm.}",
+            source,
+        )
 
 
 if __name__ == "__main__":
