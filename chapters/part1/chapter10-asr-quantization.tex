@@ -190,6 +190,3 @@ Fixed chunk và fixed state shape thường giúp compiler chuyên biệt hóa, 
 
 \section{Tóm tắt chương}
 ASR biến waveform theo thời gian thành chuỗi output. Frontend thường chia waveform thành frame, tạo STFT, Mel energy và log-Mel. Encoder xử lý chuỗi đặc trưng; decoder và joiner có thể nằm trong vòng lặp tự hồi quy. Streaming thêm chunk, context và state, vì vậy calibration phải đại diện cả dữ liệu âm thanh lẫn trạng thái tích lũy. WER/CER đo lỗi edit theo đơn vị đã khóa; RTF đo thời gian xử lý trên thời lượng audio. Shape, preprocessing, state và host/device boundary đều ảnh hưởng tính đúng và hiệu năng quantization. Speedup một component không thay thế benchmark end-to-end.
-
-\section{Thuật ngữ mới của chương}
-Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

@@ -38,10 +38,6 @@ Một mô hình đạt chất lượng tốt trên máy phát triển vẫn có 
 \label{term:fp32}\FirstTerm{fp32}{FP32 (số dấu phẩy động 32 bit)} là tên thường dùng cho một dtype dấu phẩy động rộng 32 bit. \label{term:fp16}\FirstTerm{fp16}{FP16 (số dấu phẩy động 16 bit)} là tên thường dùng cho một dtype dấu phẩy động rộng 16 bit. \label{term:int8}\FirstTerm{int8}{INT8 (số nguyên có dấu 8 bit)} là dtype số nguyên có dấu rộng 8 bit. Chương~\ref{chap:number-representation} sẽ giải thích miền và sai số của các dtype này.
 
 \label{term:latency}\FirstTerm{latency}{Latency (độ trễ)} là thời gian từ lúc gửi một yêu cầu đến lúc nhận kết quả; đơn vị thường là mili giây trên mỗi yêu cầu.
-\label{term:throughput}\FirstTerm{throughput}{Throughput (thông lượng)} là số yêu cầu hoàn thành trong một đơn vị thời gian.
-\label{term:startup}\FirstTerm{startup}{Startup time (thời gian khởi động)} là thời gian nạp, biên dịch hoặc chuẩn bị mô hình trước lần chạy hữu ích đầu tiên.
-\label{term:memory-footprint}\FirstTerm{memory-footprint}{Memory footprint (dung lượng bộ nhớ chiếm dụng)} là tổng bộ nhớ sống mà chương trình cần trong một thời điểm, gồm tham số, dữ liệu trung gian và vùng làm việc.
-\label{term:energy}\FirstTerm{energy}{Energy consumption (năng lượng tiêu thụ)} là năng lượng dùng để hoàn thành công việc, đo bằng joule hoặc joule trên mỗi yêu cầu.
 
 \section{Giải thích trực giác}
 Hãy hình dung tham số là sách trong kho, tensor là các kiện hàng đang di chuyển, còn operator là trạm xử lý. Giảm mỗi số từ 32 bit xuống 8 bit làm kho tham số nhỏ đi bốn lần về mặt lý thuyết và có thể giảm lượng dữ liệu phải vận chuyển. Tuy nhiên, nếu một trạm không xử lý được kiện 8 bit, runtime phải đổi kiểu hoặc chuyển trạm; chi phí mới có thể xóa lợi ích. Hình~\ref{fig:inference-tradeoffs} tóm tắt quan hệ này.
@@ -63,34 +59,6 @@ Trong đó:
 \FormulaMeaning Tích \(N b_{\text{bit}}\) là tổng số bit; phép chia cho \(8\) đổi kết quả sang byte.
 \FormulaConditions Công thức giả định mọi tham số có cùng độ rộng và được đóng gói liên tục; metadata, alignment, padding và tensor trung gian chưa được tính.
 
-Thông lượng được tính từ số yêu cầu hoàn thành trong một khoảng đo:
-\begin{equation}
-  \lambda=\frac{C}{T_{\text{elapsed}}}.
-  \label{eq:throughput}
-\end{equation}
-Trong đó:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \label{sym:throughput-rate}\FirstSymbol{throughput-rate}{\lambda}: thông lượng không âm, đơn vị yêu cầu/giây;
-  \item \label{sym:completed-work}\FirstSymbol{completed-work}{C}: số yêu cầu hoàn thành, là số nguyên không âm;
-  \item \label{sym:elapsed-time}\FirstSymbol{elapsed-time}{T_{\text{elapsed}}}: khoảng thời gian đo dương, đơn vị giây.
-\end{itemize}
-\FormulaMeaning Đây là tỷ số giữa lượng công việc hoàn thành và thời gian đã dùng.
-\FormulaConditions Mẫu số phải lớn hơn \(0\), cửa sổ đo phải ổn định và mọi yêu cầu phải được đếm theo cùng quy tắc.
-
-Hệ số tăng tốc so sánh độ trễ cũ và mới trong cùng điều kiện:
-\begin{equation}
-  \rho=\frac{T_{\text{old}}}{T_{\text{new}}}.
-  \label{eq:speedup}
-\end{equation}
-Trong đó:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \label{sym:speedup}\FirstSymbol{speedup}{\rho}: hệ số tăng tốc dương, không thứ nguyên;
-  \item \label{sym:old-latency}\FirstSymbol{old-latency}{T_{\text{old}}}: độ trễ trước tối ưu;
-  \item \label{sym:new-latency}\FirstSymbol{new-latency}{T_{\text{new}}}: độ trễ sau tối ưu, cùng đơn vị với \(T_{\text{old}}\).
-\end{itemize}
-\FormulaMeaning Hệ số \(\rho>1\) cho biết cấu hình mới nhanh hơn; \(\rho<1\) cho biết cấu hình mới chậm hơn.
-\FormulaConditions \(T_{\text{new}}>0\), và hai độ trễ phải được đo trên cùng boundary cùng protocol.
-
 \section{Ví dụ số cụ thể}
 Xét mạng có \(100\) triệu tham số. Áp dụng Công thức~\eqref{eq:model-size-bytes} cho các kiểu phổ biến cho kết quả trong Bảng~\ref{tab:model-size-example}.
 
@@ -110,8 +78,6 @@ Xét mạng có \(100\) triệu tham số. Áp dụng Công thức~\eqref{eq:mod
 \end{table}
 INT8 dùng ít byte hơn FP32 trong ví dụ đã xác minh. Đây chưa phải kết quả tốc độ: cần đo \Term{startup}{thời gian khởi động}, \Term{latency}{độ trễ}, \Term{throughput}{thông lượng}, \Term{memory-footprint}{bộ nhớ} và \Term{energy}{năng lượng} trên chính thiết bị đích.
 
-Với \(C=250\) yêu cầu và \(T_{\text{elapsed}}=5\,\text{s}\), Công thức~\eqref{eq:throughput} cho \(\lambda=250/5=\ExampleThroughputRequests\) yêu cầu/giây. Với \(T_{\text{old}}=40\,\text{ms}\) và \(T_{\text{new}}=25\,\text{ms}\), Công thức~\eqref{eq:speedup} cho \(\rho=40/25=\ExampleLatencySpeedup\).
-
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
   \item \textbf{Hiểu nhầm:} Tệp nhỏ hơn chắc chắn chạy nhanh hơn.\par
@@ -123,9 +89,3 @@ Với \(C=250\) yêu cầu và \(T_{\text{elapsed}}=5\,\text{s}\), Công thức~
   \item \textbf{Hiểu nhầm:} Dung lượng tệp bằng \Term{memory-footprint}{bộ nhớ chiếm dụng}.\par
         \textbf{Đính chính:} Tensor trung gian và vùng làm việc có thể làm bộ nhớ chiếm dụng lớn hơn nhiều so với phần tham số.
 \end{itemize}
-
-\section{Liên hệ với inference và NPU}
-Quantization đáng quan tâm vì nhiều \Acronym{npu}{NPU} có đường tính toán số nguyên mật độ cao và giảm lưu lượng bộ nhớ. Lợi ích chỉ xuất hiện khi kiểu dữ liệu, kích thước tensor, cách sắp xếp phần tử và operator đều được phần mềm thực thi trên phần cứng đích chấp nhận. Một quy trình đo đáng tin cậy phải ghi thiết bị, phiên bản phần mềm chuyển đổi và thực thi, chế độ nguồn, số lượt chạy khởi động không tính vào thống kê, số mẫu xử lý chung, dữ liệu đầu vào và bằng chứng operator thực sự được đặt trên bộ xử lý nào; các thuật ngữ chuẩn cho những mục này được định nghĩa ở Chương~\ref{chap:accelerator-constraints} và Chương~\ref{chap:evaluation-and-decision}. Sau đó mới so sánh bằng Công thức~\eqref{eq:speedup}.
-
-\section{Tóm tắt chương}
-Inference biến đầu vào mới thành đầu ra bằng tham số cố định. Quantization giảm số mức biểu diễn để có thể giảm dung lượng, băng thông và năng lượng, đổi lại sai số số học và ràng buộc backend. Dung lượng, độ trễ, thông lượng, khởi động, bộ nhớ và năng lượng là các đại lượng khác nhau; kết luận triển khai phải dựa trên đo lường và placement thực tế.

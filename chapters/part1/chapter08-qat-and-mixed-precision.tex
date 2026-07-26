@@ -132,6 +132,3 @@ Với NPU, training configuration nên bám contract triển khai: cùng clippin
 
 \section{Tóm tắt chương}
 Fake quantization ghép dequantization sau quantization để đưa noise vào forward float. STE truyền gradient xấp xỉ qua rounding nhưng không phải đạo hàm thật. QAT cập nhật weight trong noise; sensitivity tìm layer cần chú ý; mixed precision dành precision cao hơn cho vùng nhạy. W8A8 và W8A16 chỉ mô tả bit-width weight/activation. Mọi cấu hình vẫn phải khớp contract của backend và được xác minh trên artifact export.
-
-\section{Thuật ngữ mới của chương}
-Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

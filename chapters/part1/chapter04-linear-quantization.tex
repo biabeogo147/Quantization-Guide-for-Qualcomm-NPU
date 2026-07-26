@@ -158,6 +158,3 @@ Weight và activation là các tensor có đơn vị logic khác nhau nên thư�
 
 \section{Tóm tắt chương}
 Affine quantization dùng scale để đổi đơn vị và zero-point để dịch gốc. Scale được suy ra từ tỷ số độ dài hai khoảng; zero-point được làm tròn và giới hạn vào dtype. Quantization gồm chia, round, dịch và clip; dequantization gồm trừ và nhân. Sai số trong range chủ yếu do rounding, còn giá trị ngoài range chịu clipping. Encoding phải đi cùng tensor khi inference.
-
-\section{Thuật ngữ mới của chương}
-Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

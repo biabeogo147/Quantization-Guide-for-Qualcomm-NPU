@@ -161,6 +161,3 @@ Một backend phải hỗ trợ cả tổ hợp dtype input, weight, bias, accum
 
 \section{Tóm tắt chương}
 Integer inference đặt lại gốc các mã bằng zero-point, tích lũy tích vào dtype rộng, lượng tử hóa bias ở scale $s_xs_w$, rồi requantize sang scale/zero-point output. Rounding có thể xuất hiện ở bias và requantization; clipping chỉ bảo vệ range output; overflow accumulator phải được kiểm tra trước. Bit-width operand không mô tả toàn bộ pipeline số học.
-
-\section{Thuật ngữ mới của chương}
-Các thuật ngữ được giới thiệu trong chương này được tổng hợp tại \hyperref[chap:glossary]{Bảng thuật ngữ} ở cuối sách.

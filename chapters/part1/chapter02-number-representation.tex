@@ -4,9 +4,6 @@
 \section{Mục tiêu học tập}
 Người đọc sẽ chuyển đổi được các ví dụ nhị phân nhỏ, xác định miền số nguyên không dấu và có dấu bù hai, phân biệt số nguyên với dấu phẩy động, tính độ phân giải đều, và nhận diện rounding, clipping, saturation, overflow và underflow trong một đường inference.
 
-\section{Kiến thức tiên quyết}
-Cần phép lũy thừa \(2^n\), khoảng số và các khái niệm tham số, inference, quantization của Chương~\ref{chap:inference-motivation}. Chương này không giả định kiến thức về chuẩn phần cứng cụ thể.
-
 \section{Vấn đề cần giải quyết}
 Máy tính lưu một số bằng hữu hạn bit nên không thể biểu diễn mọi số thực. Khi đổi định dạng, giá trị có thể bị làm tròn, chặn ở biên hoặc diễn giải sai dấu. Muốn đánh giá quantization, trước hết phải biết ``mã bit nào có nghĩa gì'', ``khoảng nào biểu diễn được'' và ``khoảng cách giữa hai mức là bao nhiêu''.
 
@@ -41,10 +38,6 @@ Máy tính lưu một số bằng hữu hạn bit nên không thể biểu diễ
 \label{term:underflow}\FirstTerm{underflow}{Underflow (tràn dưới)} trong dấu phẩy động xảy ra khi một giá trị khác \(0\) quá nhỏ về độ lớn để được biểu diễn bình thường và có thể trở thành mức rất nhỏ hoặc \(0\).
 
 \input{figures/part1/numeric-formats}
-Hình~\ref{fig:numeric-formats} đối chiếu cấu trúc ở mức khái niệm, không thay cho đặc tả dtype.
-
-\section{Giải thích trực giác}
-Với \(n\) bit có \(2^n\) mẫu bit. Dạng không dấu đặt các mẫu lên trục từ \(0\) đi lên. Bù hai dành nửa trục cho số âm; vì có số \(0\), phía âm dài hơn phía dương một giá trị. Dấu phẩy cố định giống thước có vạch cách đều. Dấu phẩy động giống nhiều thước: vạch dày gần \(0\), thưa hơn ở độ lớn cao. Quantization chọn một chiếc thước hữu hạn, sau đó làm tròn và cắt các giá trị nằm ngoài thước.
 
 \section{Giải thích toán học}
 Miền của số nguyên không dấu được xác định bởi độ rộng bit:
@@ -60,7 +53,6 @@ Trong đó:
   \item \label{sym:unsigned-min}\FirstSymbol{unsigned-min}{q_{\min}^{u}} và \label{sym:unsigned-max}\FirstSymbol{unsigned-max}{q_{\max}^{u}}: hai biên mã không dấu.
 \end{itemize}
 \FormulaMeaning Có \(2^{n_{\text{bit}}}\) mẫu bit; đánh số từ \(0\) nên mã cuối là \(2^{n_{\text{bit}}}-1\).
-\FormulaConditions \(n_{\text{bit}}\) phải là số nguyên dương.
 
 Với biểu diễn bù hai, miền signed có dạng:
 \begin{equation}
@@ -75,7 +67,6 @@ Trong đó:
   \item \label{sym:signed-min}\FirstSymbol{signed-min}{q_{\min}^{s}} và \label{sym:signed-max}\FirstSymbol{signed-max}{q_{\max}^{s}}: hai biên mã bù hai.
 \end{itemize}
 \FormulaMeaning Một nửa số mã dành cho số âm; nửa còn lại chứa \(0\) và các số dương, nên biên âm có độ lớn lớn hơn biên dương một đơn vị.
-\FormulaConditions Công thức chỉ áp dụng cho biểu diễn bù hai với \(n_{\text{bit}}>0\).
 
 Bước lượng tử đều chia một miền thực thành các khoảng bằng nhau:
 \begin{equation}

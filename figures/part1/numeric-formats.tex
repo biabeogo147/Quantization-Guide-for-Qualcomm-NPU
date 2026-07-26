@@ -1,19 +1,40 @@
 \begin{figure}[htbp]
   \centering
-  \begin{tikzpicture}[x=0.54cm,y=0.75cm,font=\small]
-    \foreach \x in {0,...,7} {\draw (\x,0) rectangle ++(1,1);}
-    \node[left] at (0,0.5) {INT8};
-    \node[align=center,text width=4.1cm] at (4,0.5) {mã bù hai\\bit cao nhất mang trọng số âm};
-    \foreach \x in {0,...,7} {\draw (\x,-1.8) rectangle ++(1,1);}
-    \node[left] at (0,-1.3) {UINT8};
-    \node at (4,-1.3) {độ lớn không dấu};
-    \draw[fill=red!15] (0,-3.6) rectangle (2,-2.6);
-    \draw[fill=blue!12] (2,-3.6) rectangle (7,-2.6);
-    \draw[fill=green!12] (7,-3.6) rectangle (16,-2.6);
-    \node[left] at (0,-3.1) {số thực dấu phẩy động};
-    \node at (1,-3.1) {dấu};
-    \node at (4.5,-3.1) {số mũ};
-    \node at (11.5,-3.1) {phần định trị};
+  \begin{tikzpicture}[
+    font=\small,
+    every node/.style={inner sep=2pt},
+    rowlabel/.style={anchor=east},
+    bitbox/.style={draw, minimum width=0.68cm, minimum height=0.72cm},
+    rolebox/.style={draw, minimum height=0.78cm, align=center}
+  ]
+
+    %---------------- Row 1: INT8 ----------------
+    \node[rowlabel] at (-0.45,0) {\texttt{INT8}};
+    \foreach \i in {0,...,7} {
+      \draw (\i*0.68,-0.36) rectangle ++(0.68,0.72);
+    }
+    \node[align=center,text width=4.5cm] at (2.72,0)
+      {mã bù hai\\bit cao nhất mang trọng số âm};
+
+    %---------------- Row 2: UINT8 ----------------
+    \node[rowlabel] at (-0.45,-1.35) {\texttt{UINT8}};
+    \foreach \i in {0,...,7} {
+      \draw (\i*0.68,-1.71) rectangle ++(0.68,0.72);
+    }
+    \node[align=center,text width=3.8cm] at (2.72,-1.35)
+      {độ lớn không dấu};
+
+    %---------------- Row 3: Floating-point ----------------
+    \node[rowlabel] at (-0.45,-2.85) {số thực dấu phẩy động};
+
+    \draw[fill=red!15]   (0.00,-3.24) rectangle ++(1.20,0.78);
+    \draw[fill=blue!12]  (1.20,-3.24) rectangle ++(2.60,0.78);
+    \draw[fill=green!12] (3.80,-3.24) rectangle ++(5.10,0.78);
+
+    \node at (0.60,-2.85) {dấu};
+    \node at (2.50,-2.85) {số mũ};
+    \node at (6.35,-2.85) {phần định trị};
+
   \end{tikzpicture}
   \caption{Sơ đồ khái niệm của định dạng nguyên và dấu phẩy động. Các vùng ở hàng cuối chỉ thể hiện ba vai trò, không biểu thị số bit của một định dạng cụ thể. Bù hai không tách thành trường dấu và trường độ lớn: bit cao nhất tham gia trực tiếp với trọng số âm.}
   \label{fig:numeric-formats}

@@ -1,11 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="59e75ab4-ef3b-49fd-8188-fc078a092c26" name="Changes" comment="" />
+    <list default="true" id="59e75ab4-ef3b-49fd-8188-fc078a092c26" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter01-inference-motivation.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter01-inference-motivation.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter02-number-representation.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter02-number-representation.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter04-linear-quantization.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter04-linear-quantization.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter05-range-and-granularity.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter05-range-and-granularity.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter06-integer-inference.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter06-integer-inference.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter07-ptq-and-calibration.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter07-ptq-and-calibration.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter08-qat-and-mixed-precision.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter08-qat-and-mixed-precision.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter09-accelerator-constraints.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter09-accelerator-constraints.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter10-asr-quantization.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter10-asr-quantization.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chapters/part1/chapter11-evaluation-and-decision.tex" beforeDir="false" afterPath="$PROJECT_DIR$/chapters/part1/chapter11-evaluation-and-decision.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/figures/part1/numeric-formats.tex" beforeDir="false" afterPath="$PROJECT_DIR$/figures/part1/numeric-formats.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontmatter/titlepage.tex" beforeDir="false" afterPath="$PROJECT_DIR$/frontmatter/titlepage.tex" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/glossary/generated-glossary.tex" beforeDir="false" afterPath="$PROJECT_DIR$/glossary/generated-glossary.tex" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 8
@@ -17,29 +35,22 @@
   </component>
   <component name="PropertiesComponent">{
   &quot;keyToString&quot;: {
+    &quot;ASKED_SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
     &quot;BibTeX.main bibliography.executor&quot;: &quot;Run&quot;,
     &quot;LaTeX.main.executor&quot;: &quot;Run&quot;,
     &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
     &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
     &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
 }</component>
   <component name="RunManager">
-    <configuration default="true" type="BIBTEX_RUN_CONFIGURATION" factoryName="LaTeX configuration factory">
-      <texify-bibtex>
-        <compiler />
-        <compiler-path />
-        <compiler-arguments />
-        <envs />
-        <main-file />
-        <aux-dir />
-        <latex-distribution>PROJECT_SDK</latex-distribution>
-      </texify-bibtex>
-      <method v="2" />
-    </configuration>
     <configuration name="main" type="LATEX_RUN_CONFIGURATION" factoryName="LaTeX configuration factory">
       <texify>
         <compiler>LATEXMK</compiler>
@@ -81,11 +92,25 @@
       <option name="presentableId" value="Default" />
       <updated>1784677537237</updated>
       <workItem from="1784677539243" duration="170000" />
-      <workItem from="1784762272227" duration="2843000" />
+      <workItem from="1784762272227" duration="9325000" />
+      <workItem from="1784854752378" duration="838000" />
+      <workItem from="1784943306244" duration="6489000" />
+      <workItem from="1785031960229" duration="4210000" />
     </task>
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
 </project>
