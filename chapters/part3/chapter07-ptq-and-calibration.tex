@@ -80,7 +80,7 @@ Giả sử observer ghi năm activation dương $[0.1,0.2,0.4,0.8,4.0]$, không 
 \[
   s_{\mathrm{MinMax}}
   =\frac{4.0-0}{15-0}
-  \approx\pgfmathprintnumber[fixed,precision=4]{\ExampleCalibrationMinmaxScale}.
+  \approx\num[round-mode=places,round-precision=4]{\ExampleCalibrationMinmaxScale}.
 \]
 Khoảng hiệu dụng khi $z=0$ đúng bằng $[0,4.0]$, nên không mẫu calibration nào bị clipping; bốn giá trị đầu vẫn chia sẻ một thước khá thưa vì outlier $4.0$.
 
@@ -91,7 +91,7 @@ Với nearest-rank $p=80$ và $N_{\mathrm{cal}}=5$,
 \]
 nên phân vị thứ 80 là phần tử thứ tư, $\ExampleCalibrationEightyPercentile$. Nếu chọn threshold dương $0.8$, encoding unsigned vẫn ghép thêm số $0$, tức dùng range $[0,0.8]$; scale trở thành
 \[
-  s_{80}=\frac{0.8-0}{15}\approx\pgfmathprintnumber[fixed,precision=4]{\ExampleCalibrationPercentileScale}.
+  s_{80}=\frac{0.8-0}{15}\approx\num[round-mode=places,round-precision=4]{\ExampleCalibrationPercentileScale}.
 \]
 Khoảng hiệu dụng là $[0,0.8]$. Scale nhỏ hơn cho độ phân giải dày hơn trong vùng activation quan sát dày đặc, nhưng giá trị $4.0$ sẽ bị clipping. Đây là đánh đổi, không phải bằng chứng Percentile tốt hơn; phải đo metric nhiệm vụ trên validation set.
 
@@ -112,28 +112,59 @@ Khoảng hiệu dụng là $[0,0.8]$. Scale nhỏ hơn cho độ phân giải d�
   \end{tabularx}
 \end{table}
 
+\subsection*{So sánh trên cùng dữ liệu calibration}
+Tạo 81 quan sát gồm 20 số 0, 20 số 1, 20 số 2, 20 số 3 và một số 8. Dùng bốn mã từ 0 đến 3, zero-point bằng 0 và ngưỡng trên $t$. Khi đó scale bằng $t/3$. Thử các ngưỡng 3, 4 và 8. Dùng nearest rank cho percentile và làm tròn về số chẵn khi nằm giữa hai mức.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+Cách chọn & Hệ quả trên cùng 81 giá trị & MSE\\\midrule
+MinMax & Lấy $t=8$. Số 8 được giữ nguyên. & $\mseEight$\\
+Percentile 95 & Vị trí 77 bằng 3. Số 8 bị cắt về 3. & $\mseThree$\\
+Ứng viên $t=4$ & Scale bằng $4/3$. Số 8 bị cắt về 4. & $\mseFour$\\\bottomrule
+\end{tabularx}\end{center}
+Trong ba ứng viên, cách tối thiểu hóa MSE chọn 3. Với entropy calibration, cần chỉ rõ các khoảng histogram, cách xử lý phần đuôi và cách tái tạo phân phối sau lượng tử hóa. Ví dụ nếu gộp phần đuôi vào khoảng cuối, số lần xuất hiện tại 3 tăng từ 20 lên 21 khi $t=3$. So sánh phân phối bằng KL divergence có mục tiêu khác với MSE. Không đủ cơ sở gán kết quả của một thuật toán entropy cụ thể từ ba giá trị MSE này.
+\subsection*{Theo dõi một lần chuẩn bị AIMET}
+Trong \href{https://github.com/biabeogo147/BKMeeting/blob/98dfdbb53c7e3771b96f329345878efae915bdf6/model-engineering/src/model_engineering/models/aimet_service.py\#L197-L217}{aimet\_service.py, dòng 197–217}, mã tạo phiên mô phỏng bằng cấu hình sau.
+\begin{lstlisting}[basicstyle=\small\ttfamily]
+sim = QuantizationSimModel(
+    onnx.load(Path(fp32_model_path).resolve().as_posix()),
+    quant_scheme=QuantScheme.min_max,
+    default_param_bw=8,
+    default_activation_bw=16,
+    config_file=Path(config_path).resolve().as_posix(),
+)
+\end{lstlisting}
+Đoạn giữa bật hoặc tắt các bộ lượng tử hóa theo chính sách rồi kiểm tra tên operator. Nếu có tên không tồn tại, chương trình dừng trước khi tạo encoding. Đoạn cuối chỉ chạy sau khi danh sách hợp lệ.
+\begin{lstlisting}[basicstyle=\small\ttfamily]
+sim.compute_encodings(batches)
+sim.export(destination.as_posix(), "model")
+\end{lstlisting}
+\bkCase{Trong BKMeeting, 24 mẫu VLSP được dùng cho calibration. Zipformer cần đặc trưng âm thanh. VPCD còn cần tiền tố decoder và mask. So đầu ra với FP32 trên tập riêng trước khi chuyển gói sang bước biên dịch. Xem Tập I, mục 4.4 và 6.2.}
+Với weight-only quantization, trọng số được lượng tử hóa còn activation có thể giữ ở dạng số thực. Vì vậy cần xác định rõ dữ liệu nào cần thống kê trước khi áp dụng quy trình trên cho mô hình khác.
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Calibration set phải có nhãn để tính encoding.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Calibration set phải có nhãn để tính encoding.\par
         \textbf{Đính chính:} Calibration không cần nhãn, nhưng validation cần ground truth để đo chất lượng nhiệm vụ.
-  \item \textbf{Hiểu nhầm:} Cứ tăng số mẫu là calibration sẽ đại diện hơn.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Cứ tăng số mẫu là calibration sẽ đại diện hơn.\par
         \textbf{Đính chính:} Nhiều mẫu cùng điều kiện vẫn có thể bỏ sót noise, độ dài hoặc speaker quan trọng.
-  \item \textbf{Hiểu nhầm:} Random calibration chứng minh accuracy.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Random calibration chứng minh accuracy.\par
         \textbf{Đính chính:} Dữ liệu ngẫu nhiên chỉ có thể hỗ trợ kiểm tra đường chạy kỹ thuật.
-  \item \textbf{Hiểu nhầm:} MinMax bảo đảm không clipping trên production.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} MinMax bảo đảm không clipping trên production.\par
         \textbf{Đính chính:} Nó chỉ phủ các cực trị đã quan sát trong calibration set.
-  \item \textbf{Hiểu nhầm:} Percentile luôn tốt hơn MinMax.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Percentile luôn tốt hơn MinMax.\par
         \textbf{Đính chính:} Clipping một giá trị hiếm nhưng quan trọng có thể làm metric nhiệm vụ giảm mạnh.
-  \item \textbf{Hiểu nhầm:} Dynamic quantization chỉ là calibration tĩnh được chạy nhiều lần.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Dynamic quantization chỉ là calibration tĩnh được chạy nhiều lần.\par
         \textbf{Đính chính:} Encoding được tính trong runtime boundary, nên chi phí phải được benchmark cùng inference.
-  \item \textbf{Hiểu nhầm:} Graph QDQ chứng minh mọi operator chạy số nguyên trên NPU.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Graph QDQ chứng minh mọi operator chạy số nguyên trên NPU.\par
         \textbf{Đính chính:} QDQ là cách biểu diễn; placement và kernel thực tế cần bằng chứng riêng.
 \end{itemize}
 
 \section{Liên hệ với inference và NPU}
 Accelerator thường hưởng lợi khi encoding được biết trước để compiler chọn kernel và tối ưu graph, nhưng đây là nguyên lý thiết kế chứ không phải support claim cho mọi NPU. Một backend cụ thể có thể hỗ trợ static, dynamic, cả hai hoặc chỉ một tập operator/dtype. Vì vậy quyết định phải kiểm tra tài liệu đúng phiên bản và chạy placement test.
 
-Trong phạm vi ONNX Runtime, trang quantization hiện hành phân biệt static/dynamic và QDQ/QOperator như trên \cite{onnxRuntimeQuantization}. Điều đó không suy ra QNN HTP hỗ trợ mọi model do công cụ ONNX Runtime tạo. Chương~\ref{chap:accelerator-constraints} tách rõ graph validity, provider partition và live backend execution. Chương hiện tại không nêu số mẫu hoặc recipe cụ thể của project.
+Trong phạm vi ONNX Runtime, trang quantization hiện hành phân biệt static/dynamic và QDQ/QOperator như trên \cite{onnxRuntimeQuantization}. Điều đó không suy ra QNN HTP hỗ trợ mọi model do công cụ ONNX Runtime tạo. Chương~\ref{chap:accelerator-constraints} tách rõ graph validity, provider partition và live backend execution. Cấu hình và số mẫu ở ví dụ BKMeeting chỉ áp dụng cho đợt thử nghiệm được dẫn ở Tập I.
 
 \section{Tóm tắt chương}
 PTQ dùng mô hình đã huấn luyện và có thể cần calibration để chọn activation encoding. Observer thu thống kê; MinMax giữ cực trị đã thấy, Percentile bỏ một phần đuôi theo quy ước, còn Entropy/KL cân bằng sai lệch phân bố theo implementation. Static chốt encoding offline; dynamic tính encoding trong runtime. Calibration chọn tham số, validation đo chất lượng. QDQ và QOperator là biểu diễn graph, không phải bằng chứng placement.
+
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

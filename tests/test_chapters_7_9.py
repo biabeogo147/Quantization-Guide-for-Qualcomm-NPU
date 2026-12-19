@@ -108,9 +108,9 @@ class ChapterSevenToNineSourceTests(unittest.TestCase):
                 ("Execution Provider", "HTP", "EPContext", "T_{\\text{total}}"),
             ),
         }
-        chapter_dir = PROJECT_ROOT / "chapters" / "part1"
+        chapter_dir = PROJECT_ROOT / "chapters"
         for filename, (figure, markers) in requirements.items():
-            text = (chapter_dir / filename).read_text(encoding="utf-8")
+            text = next(chapter_dir.rglob(filename)).read_text(encoding="utf-8")
             self.assertGreater(len(text), 8_000, filename)
             self.assertIn(figure, text)
             for marker in markers:

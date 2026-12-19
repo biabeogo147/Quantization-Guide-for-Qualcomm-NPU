@@ -105,7 +105,7 @@ Trong đó:
 \end{itemize}
 \FormulaMeaning Phương trình khai báo một bộ dữ liệu cụ thể để thay vào Công thức~\eqref{eq:linear-layer}.
 \FormulaConditions Các phần tử đầu vào nằm trong INT8; tổng được giả định tích lũy bằng INT32.
-Phép tính đã được triển khai từng bước trong Công thức~\eqref{eq:linear-layer-indexed}. Hàng hai cho \(y_2=0\times2+4\times1+(-1)\times(-1)+0=0+4+1=\ExampleMatrixVectorTwo\). Do đó \(\mathbf{y}=[\ExampleMatrixVectorOne,\ExampleMatrixVectorTwo]^T\), shape \((2)\), và phần nhân dùng \(\ExampleMatrixVectorMacs\) MAC.
+Áp dụng Công thức~\eqref{eq:linear-layer-indexed}, hàng đầu cho $y_1=1\times2-2\times1+3\times(-1)+0=-3$. Hàng hai cho \(y_2=0\times2+4\times1+(-1)\times(-1)+0=0+4+1=\ExampleMatrixVectorTwo\). Do đó \(\mathbf{y}=[\ExampleMatrixVectorOne,\ExampleMatrixVectorTwo]^T\), shape \((2)\), và phần nhân dùng \(\ExampleMatrixVectorMacs\) MAC.
 
 \begin{table}[htbp]
   \centering
@@ -124,17 +124,33 @@ Phép tính đã được triển khai từng bước trong Công thức~\eqref{
 \end{table}
 Bảng~\ref{tab:matrix-vector-shapes} dùng accumulator INT32 như một lựa chọn triển khai minh họa, không phải bảo đảm cho mọi backend. Ngoài số MAC đã được xác minh, hệ thống phải đọc weight, input, bias và ghi output; nếu dữ liệu không nằm trong bộ nhớ gần, di chuyển dữ liệu có thể chi phối thời gian.
 
+\Needspace{23\baselineskip}\subsection*{Ví dụ xuyên suốt · MatMul}
+Khi đổi từ $Wx$ sang $XW$, mỗi mẫu chuyển thành một hàng và trọng số của mỗi đầu ra nằm trong một cột. Trong ví dụ này, hai hàng của $X$ là hai quan sát. Ba cột là ba đặc trưng và mỗi cột của $W$ tạo một đầu ra. Chương 4 sẽ thay đổi cách lưu số, chương 6 sẽ thay đổi cách tính. Giữ nguyên thứ tự hai ma trận.
+\[
+X=\mmInput,\qquad W=\mmWeight.
+\]
+\[
+P=XW=\mmProduct .
+\]
+Ô đầu tiên bằng $0{,}54\times1+1\times0{,}5+(-0{,}5)\times(-0{,}5)=1{,}29$. Với bias $b=(0{,}25,-0{,}25)$ cộng theo từng hàng, kết quả tham chiếu là
+\[
+Y=P+b=\mmExpected.
+\]
+Các số thập phân trong ví dụ được tính bằng phân số chính xác rồi trình bày theo độ chính xác hiển thị. Khi đối chiếu FP32 thật, cần cho phép sai số biểu diễn nhỏ.
+\bkConcept{MatMul xác định phép toán trên tensor. Kernel là đoạn mã thực thi phép toán trên một đích cụ thể. Hai kernel có thể cùng tạo ra tensor $2\times2$ nhưng khác thứ tự tích lũy.}
+Trong convolution, cùng một bộ lọc được áp dụng lên các vùng đầu vào. Với attention, tích giữa query và key phụ thuộc dữ liệu ở cả hai phía. Khi kiểm kê MatMul, hãy kiểm tra đầu vào nào thực sự là trọng số hằng.
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Rank là số phần tử của tensor.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Rank là số phần tử của tensor.\par
         \textbf{Đính chính:} Matrix shape \((2,3)\) có rank \(2\) nhưng có sáu phần tử.
-  \item \textbf{Hiểu nhầm:} Shape tương thích bảo đảm dtype cũng tương thích.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Shape tương thích bảo đảm dtype cũng tương thích.\par
         \textbf{Đính chính:} INT8 nhân INT8 vẫn có thể yêu cầu bias INT32 và quy tắc scale riêng.
-  \item \textbf{Hiểu nhầm:} Broadcasting cho phép cộng mọi cặp shape.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Broadcasting cho phép cộng mọi cặp shape.\par
         \textbf{Đính chính:} Mỗi cặp chiều phải bằng nhau hoặc một chiều bằng \(1\), theo đúng quy tắc của operator.
-  \item \textbf{Hiểu nhầm:} Cùng tên MatMul là đủ để kết luận backend hỗ trợ.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Cùng tên MatMul là đủ để kết luận backend hỗ trợ.\par
         \textbf{Đính chính:} Còn phải kiểm tra opset/version, dtype, rank, shape, layout, scale, kích thước và ràng buộc phần cứng.
-  \item \textbf{Hiểu nhầm:} Ít MAC hơn luôn chạy nhanh hơn.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Ít MAC hơn luôn chạy nhanh hơn.\par
         \textbf{Đính chính:} Đổi layout hoặc chuyển tensor giữa CPU và NPU có thể lấn át phần compute tiết kiệm được.
 \end{itemize}
 
@@ -143,3 +159,6 @@ Compiler phân vùng computation graph theo khả năng backend. Một chuỗi M
 
 \section{Tóm tắt chương}
 Tensor được mô tả bởi rank, shape, axis và dtype. Phép tuyến tính \(\mathbf{y}=\mathbf{W}\mathbf{x}+\mathbf{b}\) chỉ hợp lệ khi các chiều khớp; dạng chỉ số cho thấy từng MAC và nơi sai số tích lũy. Số phép tính và lượng dữ liệu di chuyển là hai trục chi phí khác nhau. Backend support phải được xác minh với đầy đủ operator, version, dtype, shape và placement.
+
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

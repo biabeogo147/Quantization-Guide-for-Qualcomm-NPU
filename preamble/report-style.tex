@@ -41,13 +41,13 @@
 \makeatother
 
 \titleformat{\chapter}[display]
-  {\normalfont\huge\bfseries}
+  {\color{bkHeading}\sffamily\huge\bfseries}
   {\chaptertitlename\ \thechapter}
   {0.75\baselineskip}
   {}
-\titlespacing*{\chapter}{0pt}{0pt}{2\baselineskip}
+\titlespacing*{\chapter}{0pt}{0pt}{.7\baselineskip}
 \titleformat{\section}
-  {\normalfont\Large\bfseries}
+  {\color{bkAccent}\sffamily\Large\bfseries}
   {\thesection}{0.75em}{}
 \titleformat{\subsection}
   {\normalfont\large\bfseries}
@@ -73,3 +73,5 @@
 \renewcommand{\chaptermark}[1]{%
   \markboth{\chaptername\ \thechapter.\ #1}{}%
 }
+
+\newcommand{\bkAppendixMarks}{\renewcommand{\chaptermark}[1]{\markboth{Phụ lục \thechapter\enspace ##1}{}}}

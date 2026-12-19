@@ -84,7 +84,7 @@ Trong đó:
 \FormulaMeaning Phép chia đổi bias thành số bước accumulator; round đưa kết quả về mã nguyên.
 \FormulaConditions Zero-point bias được giả định bằng \(0\); mã bias phải nằm trong dtype accumulator.
 
-\label{sym:output-code}\FirstSymbol{output-code}{q_y}, \label{sym:output-scale}\FirstSymbol{output-scale}{s_y} và \label{sym:output-zero-point}\FirstSymbol{output-zero-point}{z_y} mô tả output; $q_y,z_y$ là mã nguyên không thứ nguyên, $s_y>0$ có đơn vị output trên mã. Đặt $s_y(q_y-z_y)\approx s_xs_w(a+q_b)$, rồi giải theo $q_y$:
+\label{sym:output-code}\FirstSymbol{output-code}{q_y}, \label{sym:output-scale}\FirstSymbol{output-scale}{s_y} và \label{sym:output-zero-point}\FirstSymbol{output-zero-point}{z_y} mô tả output; $q_y,z_y$ là mã nguyên không thứ nguyên, $s_y>0$ có đơn vị output trên mã. Đặt $s_y(q_y-z_y)\approx s_xs_w(a_{\text{acc}}+q_b)$, rồi giải theo $q_y$:
 \begin{align}
   q_y-z_y &\approx \frac{s_xs_w}{s_y}(a_{\text{acc}}+q_b),\\
   q_y &=\operatorname{clip}\!\left(
@@ -118,7 +118,7 @@ Trong đó:
 \section{Ví dụ số cụ thể}
 Chọn input UINT8 $q_x=[130,126]$, $z_x=128$, $s_x=0.25$; weight INT8 $q_w=[3,5]$, $z_w=0$, $s_w=0.5$. Các scale không có đơn vị vật lý trong ví dụ. Sau khi đặt lại gốc, input là $[2,-2]$, weight là $[3,5]$. Accumulator:
 \[
-  a=(130-128)(3-0)+(126-128)(5-0)=2\times3+(-2)\times5=\ExampleIntegerCenteredDot.
+  a_{\text{acc}}=(130-128)(3-0)+(126-128)(5-0)=2\times3+(-2)\times5=\ExampleIntegerCenteredDot.
 \]
 Với bias $b_{\text{bias}}=0.75$, scale accumulator $s_xs_w=0.25\times0.5=0.125$, nên $q_b=\operatorname{round}(0.75/0.125)=\ExampleIntegerBiasCode$. Tổng có bias là $a_{\text{acc}}+q_b=-4+6=\ExampleIntegerAccumulatorWithBias$, tương ứng giá trị thực $0.125\times2=\ExampleIntegerRealBeforeOutputQuantization$.
 
@@ -136,23 +136,35 @@ Với $k=1\,000,X_{\max}=128,W_{\max}=127$, Công thức~\eqref{eq:accumulator-b
     \midrule
     $q_x$ & UINT8 & $0.25$ & activation input \\
     $q_w$ & INT8 & $0.5$ & weight \\
-    $a,q_b$ & INT32 & $0.125$ & tích lũy và bias \\
+    $a_{\text{acc}},q_b$ & INT32 & $0.125$ & tích lũy và bias \\
     $q_y$ & UINT8 & $0.1$ & output sau requantization \\
     \bottomrule
   \end{tabular}
 \end{table}
 
+\subsection*{MatMul từ đầu vào đến đầu ra}
+Dùng ma trận ở chương 4. Trừ 2 khỏi từng mã của $Q_x$ và giữ $Q_w$ vì $z_w=0$. Ô đầu tiên tích lũy $1\times2+2\times1+(-1)\times(-1)=5$. Nếu bỏ qua bước trừ zero-point, ô này thành $3\times2+4\times1+1\times(-1)=9$.
+\[
+A=(Q_x-2)Q_w=\mmAcc,\qquad A+q_b=\mmBias.
+\]
+Mỗi đơn vị trong $A$ ứng với $0{,}5\times0{,}5=0{,}25$. Bias của chương 3 vì thế được mã hóa thành $(1,-1)$, cộng theo từng hàng. Đặt $s_y=0{,}5$ và $z_y=0$. Tỷ số scale bằng $0{,}25/0{,}5=0{,}5$. Nhân tổng với tỷ số này, làm tròn rồi giới hạn trong $[-127,127]$.
+\[
+Q_y=\mmCodes,\qquad \hat Y=\mmOut,\qquad |\hat Y-Y|=\mmError .
+\]
+\bkExample{Với ba tích và miền mã $[-127,127]$ ở cả hai phía, $|q_x-z_x|\leq129$ và $|q_w|\leq127$, một cận bảo thủ kể cả bias là $3\times129\times127+1=49\,150$. Cận vượt INT16 có dấu dù giá trị thực của ví dụ rất nhỏ. Muốn bảo đảm an toàn cho mọi đầu vào hợp lệ, cần giới hạn chặt hơn hoặc tích lũy rộng hơn.}
+Đây là phép tính tham chiếu. Một kernel có thể gộp hiệu chỉnh zero-point vào hệ số khác. Để kết luận về độ rộng accumulator của một kernel cụ thể, cần tài liệu hoặc thông tin triển khai của phiên bản đó.
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} W8A8 có nghĩa mọi intermediate, kể cả accumulator, đều tám bit.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} W8A8 có nghĩa mọi intermediate, kể cả accumulator, đều tám bit.\par
         \textbf{Đính chính:} Ký hiệu này chỉ mô tả bit-width weight và activation.
-  \item \textbf{Hiểu nhầm:} INT8 nhân INT8 đủ để suy ra output INT8.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} INT8 nhân INT8 đủ để suy ra output INT8.\par
         \textbf{Đính chính:} Bias, accumulator, multiplier và output encoding đều thuộc contract.
-  \item \textbf{Hiểu nhầm:} Có thể trừ zero-point sau phép nhân mà không đổi kết quả.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Có thể trừ zero-point sau phép nhân mà không đổi kết quả.\par
         \textbf{Đính chính:} Zero-point phải được xử lý đúng trên từng operand theo phép khai triển.
-  \item \textbf{Hiểu nhầm:} Saturation ở output sửa được accumulator đã overflow.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Saturation ở output sửa được accumulator đã overflow.\par
         \textbf{Đính chính:} Saturation chỉ ngăn mã output vượt miền; thông tin mất do overflow trước đó không thể khôi phục.
-  \item \textbf{Hiểu nhầm:} Có thể cộng bias float trực tiếp vào accumulator số nguyên.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Có thể cộng bias float trực tiếp vào accumulator số nguyên.\par
         \textbf{Đính chính:} Bias phải được đổi sang scale \(s_xs_w\) tương thích với accumulator.
 \end{itemize}
 
@@ -161,3 +173,6 @@ Một backend phải hỗ trợ cả tổ hợp dtype input, weight, bias, accum
 
 \section{Tóm tắt chương}
 Integer inference đặt lại gốc các mã bằng zero-point, tích lũy tích vào dtype rộng, lượng tử hóa bias ở scale $s_xs_w$, rồi requantize sang scale/zero-point output. Rounding có thể xuất hiện ở bias và requantization; clipping chỉ bảo vệ range output; overflow accumulator phải được kiểm tra trước. Bit-width operand không mô tả toàn bộ pipeline số học.
+
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

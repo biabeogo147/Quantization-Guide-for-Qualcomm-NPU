@@ -106,9 +106,9 @@ class ChapterTenAndElevenSourceTests(unittest.TestCase):
                 ("acceptance gate", "nearest-rank", "provenance", "checksum"),
             ),
         }
-        chapter_dir = PROJECT_ROOT / "chapters" / "part1"
+        chapter_dir = PROJECT_ROOT / "chapters"
         for filename, (figure, markers) in requirements.items():
-            text = (chapter_dir / filename).read_text(encoding="utf-8")
+            text = next(chapter_dir.rglob(filename)).read_text(encoding="utf-8")
             self.assertGreater(len(text), 12_000, filename)
             self.assertIn(figure, text)
             for marker in markers:

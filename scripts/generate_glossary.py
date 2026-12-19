@@ -43,9 +43,9 @@ def latex_escape(value: str) -> str:
 def render_glossary(rows: list[dict[str, str]]) -> str:
     """Render the terminology longtable alphabetically by English term."""
     lines = [
-        r"\chapter*{Bảng thuật ngữ}",
+        r"\chapter{Thuật ngữ và ký hiệu}\section*{Bảng thuật ngữ}",
         r"\label{chap:glossary}",
-        r"\addcontentsline{toc}{chapter}{Bảng thuật ngữ}",
+        r"\addcontentsline{toc}{section}{Bảng thuật ngữ}",
         r"\markboth{Bảng thuật ngữ}{Bảng thuật ngữ}",
         r"\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{0.23\textwidth}>{\RaggedRight\arraybackslash}p{0.29\textwidth}>{\RaggedRight\arraybackslash}p{0.40\textwidth}@{}}",
         r"\toprule",
@@ -83,9 +83,9 @@ def render_glossary(rows: list[dict[str, str]]) -> str:
 def render_symbols(rows: list[dict[str, str]]) -> str:
     """Render the symbol longtable deterministically by key."""
     lines = [
-        r"\chapter*{Bảng ký hiệu}",
+        r"\clearpage\phantomsection\section*{Bảng ký hiệu}",
         r"\label{chap:symbols}",
-        r"\addcontentsline{toc}{chapter}{Bảng ký hiệu}",
+        r"\addcontentsline{toc}{section}{Bảng ký hiệu}",
         r"\markboth{Bảng ký hiệu}{Bảng ký hiệu}",
         r"\begin{longtable}{@{}>{\RaggedRight\arraybackslash}p{0.16\textwidth}>{\RaggedRight\arraybackslash}p{0.46\textwidth}>{\RaggedRight\arraybackslash}p{0.30\textwidth}@{}}",
         r"\toprule",

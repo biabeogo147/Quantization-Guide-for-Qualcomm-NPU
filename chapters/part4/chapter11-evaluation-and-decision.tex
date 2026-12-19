@@ -12,7 +12,7 @@ Chương~\ref{chap:inference-motivation} đã phân biệt latency, throughput v
 \section{Vấn đề cần giải quyết}
 Một model quantized có thể nhỏ hơn nhưng WER xấu hơn. Một artifact có thể compile nhưng runtime fallback. Một lần chạy NPU có thể nhanh nhưng dùng input khác baseline. Exact output có thể khác mà WER vẫn giữ nguyên; ngược lại, 99 trong 100 câu giống hệt chưa nói lỗi còn lại có chấp nhận được hay không. Nếu chỉ giữ số trung bình, một số chunk rất chậm có thể bị che khuất. Nếu bỏ startup ở một cấu hình nhưng tính startup ở cấu hình kia, speedup không còn ý nghĩa.
 
-Do đó, đánh giá phải khóa bốn lớp: identity của artifact, correctness của output, placement thật lúc chạy và performance theo cùng boundary. Mỗi lớp trả lời một câu hỏi khác nhau. Thiếu một lớp không thể được bù bằng việc lặp lại lớp khác nhiều lần. Hình~\ref{fig:evidence-layers} trình bày chuỗi bằng chứng; các lớp phía trên phụ thuộc lớp phía dưới nhưng không thay thế nhau.
+Bắt đầu bằng ID và checksum của tệp. Sau đó kiểm tra lần lượt số học, vị trí thực thi, chi phí và đầu ra người dùng nhận được. Hình~\ref{fig:evidence-layers} đọc từ trái sang phải. Mỗi bước trả lời một câu hỏi riêng.
 
 \input{figures/part1/evidence-layers}
 
@@ -120,7 +120,8 @@ Phần trăm giảm là
 \]
 Hai con số mô tả cùng thay đổi theo hai cách. Không được viết ``nhanh hơn 37.5 lần''; $37.5$ là phần trăm giảm, còn hệ số là $1.6\times$.
 
-Giả sử cấu hình mới có startup $T_{\mathrm{start}}=120$ ms, steady latency $T_{\mathrm{steady}}=8$ ms và session xử lý $K_{\text{run}}=20$ lượt:
+\subsection*{Ví dụ độc lập về chi phí khởi động}
+Xét một phiên khác với ví dụ 25 ms. Giả sử thời gian khởi động là $T_{\mathrm{start}}=120$ ms, steady latency $T_{\mathrm{steady}}=8$ ms và session xử lý $K_{\text{run}}=20$ lượt:
 \[
  T_{\mathrm{amort}}=\frac{120}{20}+8
  =6+8=\ExampleEvaluationAmortizedLatency\ \text{ms/lượt}.
@@ -162,32 +163,45 @@ Resources & peak memory và thermal protocol & đạt ngân sách thiết bị\\
 \end{tabularx}
 \end{table}
 
+\subsection*{Từ một lần đo đến quyết định triển khai}
+\includegraphics[width=\linewidth]{diagrams/release.pdf}
+\par\smallskip
+Trước khi bắt đầu, ghi yêu cầu theo thiết bị, phiên bản, dữ liệu và thao tác. Ví dụ, nếu cần đánh giá thời gian chờ sau khi người dùng dừng nói, mốc đầu là lúc ngừng nói và mốc cuối là khi văn bản được chốt. Chỉ đo lời gọi encoder sẽ bỏ sót VAD, giải mã và khôi phục.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}p{34mm}XX@{}}\toprule
+Quan sát & Kiểm tra trước & Khi nào thử lại?\\\midrule
+PTQ làm tăng lỗi & Xem mẫu ngoài miền calibration, phần bị clip và lớp nhạy cảm. & Sau khi thay một yếu tố và giữ nguyên tập đánh giá.\\
+Biên dịch thất bại & Đọc node đầu tiên bị từ chối, domain, dtype và shape. & Khi xác định được thay đổi trong đồ thị nguồn.\\
+Khởi tạo chậm & Tách tạo phiên, nạp context và warm-up. & Khi hai cấu hình dùng cùng cách quản lý phiên.\\
+Kết quả ứng dụng khác & Kiểm tra VAD, token, trạng thái và tiền tố. & Sau khi cố định đầu vào bước đầu tiên bị lệch.\\\bottomrule\end{tabularx}\end{center}
+PSS phân bổ chi phí của vùng nhớ dùng chung cho các tiến trình. Hãy ghi mốc lấy mẫu và đơn vị KiB. PSS sau chạy thấp hơn chưa cho biết đỉnh bộ nhớ hoặc năng lượng trong cả phiên.
+\bkNote{Nếu chỉ có một lượt đo ứng dụng, ghi kết quả của lượt đó. Không dùng nhiều lần gọi bên trong một tiến trình để suy ra độ biến thiên giữa thiết bị. Phụ lục D trình bày cách chọn hồ sơ cần kiểm tra.}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Compile success bằng live NPU execution.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Compile success bằng live NPU execution.\par
         \textbf{Đính chính:} Compile chỉ là một lớp; cần provider log/profile và strict fallback behavior khi chạy trên thiết bị.
-  \item \textbf{Hiểu nhầm:} Tên tệp chứa ``int8'' là provenance.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Tên tệp chứa ``int8'' là provenance.\par
         \textbf{Đính chính:} Tên có thể sai; checksum, recipe, toolchain và manifest mới khóa identity.
-  \item \textbf{Hiểu nhầm:} Exact parity là chất lượng tuyệt đối.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Exact parity là chất lượng tuyệt đối.\par
         \textbf{Đính chính:} Nó chỉ nói hai cấu hình giống nhau theo contract; nếu baseline sai, parity vẫn có thể đạt.
-  \item \textbf{Hiểu nhầm:} WER bằng nhau nghĩa transcript giống nhau.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} WER bằng nhau nghĩa transcript giống nhau.\par
         \textbf{Đính chính:} Hai tập lỗi khác nhau có thể có cùng tổng \(S_{\text{sub}}+D+I\).
-  \item \textbf{Hiểu nhầm:} Average latency đại diện cho tail latency.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Average latency đại diện cho tail latency.\par
         \textbf{Đính chính:} Mean không thay p95/p99; percentile với quá ít mẫu cũng không ổn định.
-  \item \textbf{Hiểu nhầm:} Luôn nên bỏ warm-up khỏi mọi phép đo.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Luôn nên bỏ warm-up khỏi mọi phép đo.\par
         \textbf{Đính chính:} Có thể bỏ warm-up khỏi steady-state measurement nhưng phải đo startup riêng nếu ứng dụng chịu chi phí đó.
-  \item \textbf{Hiểu nhầm:} NPU nhanh hơn ở model-level thì ứng dụng nhanh tương ứng.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} NPU nhanh hơn ở model-level thì ứng dụng nhanh tương ứng.\par
         \textbf{Đính chính:} Frontend, host loop, I/O, transfer và UI vẫn thuộc boundary ứng dụng.
-  \item \textbf{Hiểu nhầm:} Provider registration bằng provider coverage.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Provider registration bằng provider coverage.\par
         \textbf{Đính chính:} Runtime có thể đăng ký provider nhưng graph vẫn rơi về CPU nếu fallback được phép.
-  \item \textbf{Hiểu nhầm:} W8A16 luôn là bước sửa đúng.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} W8A16 luôn là bước sửa đúng.\par
         \textbf{Đính chính:} Nếu lỗi do weight, operator support hoặc preprocessing mismatch, tăng activation bit-width có thể không giải quyết.
 \end{itemize}
 
 \section{Liên hệ với inference và NPU}
 Một hồ sơ đánh giá accelerator nên ghi tối thiểu: checksum của mọi artifact; source/recipe digest; toolchain và runtime version; device/SoC và hệ điều hành; input shape/dtype/encoding; provider options; trạng thái CPU fallback; log hoặc profile placement; warm-up count; số process và số lượt; timer/boundary; startup, steady p50/p95/p99, RTF và peak memory; tập validation và normalization; WER/CER hoặc contract parity; cùng mọi exclusion.
 
-Với Qualcomm, sự tồn tại của EPContext hoặc context binary chỉ nhận diện representation; nó không đủ chứng minh binary tương thích hay compute chạy trên HTP. Cần kiểm chứng theo QNN EP/QAIRT/QNN version và thiết bị cụ thể như Chương~\ref{chap:accelerator-constraints}. Phần I không lập support matrix và không khẳng định data type/operator nào được mọi Qualcomm NPU hỗ trợ.
+Với Qualcomm, sự tồn tại của EPContext hoặc context binary chỉ nhận diện representation; nó không đủ chứng minh binary tương thích hay compute chạy trên HTP. Cần kiểm chứng theo QNN EP/QAIRT/QNN version và thiết bị cụ thể như Chương~\ref{chap:accelerator-constraints}. Cẩm nang này không lập bảng hỗ trợ cho mọi phiên bản và không khẳng định data type/operator nào được mọi Qualcomm NPU hỗ trợ.
 
 Khi W8A8 PTQ không đạt gate chất lượng, thứ tự điều tra hợp lý là:
 \begin{enumerate}
@@ -201,4 +215,16 @@ Khi W8A8 PTQ không đạt gate chất lượng, thứ tự điều tra hợp l�
 QAT không sửa operator unsupported. W8A16 không có giá trị triển khai nếu backend mục tiêu không nhận cấu hình. Mỗi nhánh phải quay lại cùng acceptance gate, không thay metric sau khi thấy kết quả.
 
 \section{Tóm tắt chương}
-Đánh giá quantization cần một baseline cùng boundary và chuỗi bằng chứng nối artifact, output, placement, performance và resource. Speedup là tỷ số latency; phần trăm giảm là thay đổi tương đối; startup phải được báo riêng hoặc khấu hao theo workload. p50/p95/p99 chỉ có nghĩa khi estimator, warm-up và số mẫu được công bố. Exact parity, WER/CER parity và task quality là các contract khác nhau. Provenance và checksum khóa đúng artifact; strict provider evidence khóa nơi compute chạy. Acceptance gate phải kết hợp chất lượng, placement và hiệu năng trước khi promote. Khi PTQ không đạt, cải thiện calibration và sensitivity analysis đi trước QAT.
+So tệp, nơi thực thi, chất lượng và chi phí trên cùng điều kiện. Báo cáo số mẫu, warm-up, cách tính phân vị và chi phí khởi động. Chỉ cân nhắc QAT sau khi đã kiểm tra dữ liệu calibration và các lớp nhạy cảm.
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{41mm}X@{}}\toprule
+Thuật ngữ & Cách áp dụng khi kiểm tra\\\midrule
+Đối chứng & Ghi mô hình, cấu hình giải mã, phiên bản, thiết bị và bộ dữ liệu. Chỉ so khi biết yếu tố nào đã thay đổi.\\[4pt]
+Warm-up & Các lượt chuẩn bị trước phép đo ổn định. Ghi riêng chi phí khởi động nếu ứng dụng chỉ chạy vài lần.\\[4pt]
+p95 & Nêu quy tắc ước lượng và số quan sát. Với nearest rank và 300 giá trị, lấy phần tử thứ 285 theo thứ tự tăng dần.\\[4pt]
+CPU fallback & Một phần đồ thị được giao cho CPU. Phân biệt với công việc CPU được thiết kế ở ngoài phiên tăng tốc.\\[4pt]
+\bottomrule\end{tabularx}\end{center}
+\bkNote{Nếu một bản dựng nhanh hơn nhưng có hai câu khác bản đối chứng, việc đạt yêu cầu phụ thuộc tiêu chí đã đặt trước. Chấm theo nhãn độc lập khi yêu cầu là chất lượng. Giữ phép so chuỗi nếu yêu cầu là tương thích tuyệt đối.}

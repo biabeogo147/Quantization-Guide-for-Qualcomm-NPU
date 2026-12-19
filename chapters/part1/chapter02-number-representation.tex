@@ -4,6 +4,8 @@
 \section{Mục tiêu học tập}
 Người đọc sẽ chuyển đổi được các ví dụ nhị phân nhỏ, xác định miền số nguyên không dấu và có dấu bù hai, phân biệt số nguyên với dấu phẩy động, tính độ phân giải đều, và nhận diện rounding, clipping, saturation, overflow và underflow trong một đường inference.
 
+\section{Kiến thức tiên quyết}
+Cần biết đơn vị bit và byte. Một byte gồm tám bit. Chương này xét số nguyên theo mã bù hai khi có dấu.
 \section{Vấn đề cần giải quyết}
 Máy tính lưu một số bằng hữu hạn bit nên không thể biểu diễn mọi số thực. Khi đổi định dạng, giá trị có thể bị làm tròn, chặn ở biên hoặc diễn giải sai dấu. Muốn đánh giá quantization, trước hết phải biết ``mã bit nào có nghĩa gì'', ``khoảng nào biểu diễn được'' và ``khoảng cách giữa hai mức là bao nhiêu''.
 
@@ -39,7 +41,24 @@ Máy tính lưu một số bằng hữu hạn bit nên không thể biểu diễ
 
 \input{figures/part1/numeric-formats}
 
-\section{Lượng tử hóa đều}
+\section{Giải thích trực giác}
+Với ba bit có tám mẫu bit. Cách diễn giải quyết định mẫu nào biểu diễn số âm. Chẳng hạn 111 có giá trị 7 khi đọc không dấu và $-1$ khi dùng mã bù hai.
+\section{Giải thích toán học}
+\begin{equation}q_{\min}^{u}=0,\qquad q_{\max}^{u}=2^{n_{\text{bit}}}-1\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+\item \label{sym:number-bits}\FirstSymbol{number-bits}{n_{\text{bit}}} là số bit nguyên dương.
+\item \label{sym:unsigned-min}\FirstSymbol{unsigned-min}{q_{\min}^{u}} và \label{sym:unsigned-max}\FirstSymbol{unsigned-max}{q_{\max}^{u}} là hai biên không dấu.
+\end{itemize}
+\FormulaMeaning Toàn bộ mẫu bit dùng để biểu diễn các số từ 0 trở lên.
+\begin{equation}q_{\min}^{s}=-2^{n_{\text{bit}}-1},\qquad q_{\max}^{s}=2^{n_{\text{bit}}-1}-1\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+\item \label{sym:signed-min}\FirstSymbol{signed-min}{q_{\min}^{s}} là giá trị nhỏ nhất theo mã bù hai.
+\item \label{sym:signed-max}\FirstSymbol{signed-max}{q_{\max}^{s}} là giá trị lớn nhất cùng độ rộng.
+\end{itemize}
+\FormulaMeaning INT8 có 256 mã, từ $-128$ đến 127. Khi chỉ dùng miền đối xứng $[-127,127]$, ta bỏ một mã âm theo quy ước lượng tử hóa.
+\subsection{Lượng tử hóa đều}
 
 Lượng tử hóa đều được dùng để biến một giá trị thực liên tục thành một trong
 số hữu hạn các mức rời rạc. Nói đơn giản, thay vì cho phép hệ thống lưu mọi
@@ -93,7 +112,7 @@ Trong đó:
     sử dụng; đây là một số nguyên không có đơn vị.
 \end{itemize}
 
-Mẫu số là \(N_{\text{level}}-1\), không phải \(N_{\text{level}}\), vì giữa
+Với $n_{\text{bit}}$ bit, số mức phải thỏa $2\le N_{\text{level}}\le 2^{n_{\text{bit}}}$. Mẫu số là \(N_{\text{level}}-1\), không phải \(N_{\text{level}}\), vì giữa
 \(N_{\text{level}}\) mức chỉ có \(N_{\text{level}}-1\) khoảng.
 
 Chẳng hạn, sáu mức
@@ -181,14 +200,14 @@ Kết quả có thể là một số không nguyên.
 \]
 
 Hàm \(\operatorname{round}\) làm tròn vị trí vừa tính đến số nguyên gần nhất.
-Số nguyên đó chính là chỉ số mức \(k\).
+Gọi số nguyên vừa làm tròn là $j$. Chỉ số hợp lệ $k$ được tính ở bước tiếp theo.
 
 \subsection*{Bước 4: Giữ chỉ số trong phạm vi hợp lệ}
 
 \[
-  \operatorname{clip}
+  k=\operatorname{clip}
   \left(
-    k,\ 0,\ N_{\text{level}}-1
+    j,\ 0,\ N_{\text{level}}-1
   \right)
 \]
 
@@ -205,7 +224,7 @@ Sau khi có \(k\), hệ thống tái tạo giá trị bằng:
 Công thức này chuyển chỉ số mức trở lại thành một giá trị trong miền thực.
 
 
-\section{Ví dụ lượng tử hóa đều}
+\section{Ví dụ số cụ thể}
 
 Xét miền giá trị:
 
@@ -242,7 +261,7 @@ Với giá trị đầu vào:
 chỉ số mức gần nhất được tính bởi:
 
 \[
-  k
+  j
   =
   \operatorname{round}\!\left(
     \frac{7.1-0}{2}
@@ -253,7 +272,7 @@ chỉ số mức gần nhất được tính bởi:
   4.
 \]
 
-Chỉ số \(k=4\) nằm trong phạm vi hợp lệ từ \(0\) đến \(5\), nên phép
+Từ $j=4$, ta có $k=\operatorname{clip}(4,0,5)=4$. Giá trị này nằm trong phạm vi hợp lệ từ \(0\) đến \(5\), nên phép
 \(\operatorname{clip}\) không làm thay đổi kết quả.
 
 Giá trị tái tạo là:
@@ -351,7 +370,7 @@ Chẳng hạn:
 Hai đại lượng này mô tả hai khía cạnh khác nhau và không nhất thiết phải
 bằng nhau.
 
-\section{Ví dụ biểu diễn số nguyên}
+\subsection{Ví dụ biểu diễn số nguyên}
 
 Số \(5\) ở dạng 8 bit được viết là:
 
@@ -440,16 +459,37 @@ như số nguyên lượng tử hóa đều. Với số dấu phẩy động, kh
 giá trị biểu diễn được thay đổi theo vùng giá trị: các mức thường nằm sát
 nhau hơn gần \(0\) và thưa hơn khi độ lớn của số tăng.
 
+\subsection*{Tra cứu nhanh trước khi đổi kiểu}
+\begin{center}\small\begin{tabular}{lrr}\toprule
+Kiểu & Nhỏ nhất & Lớn nhất\\\midrule
+INT4 & $-8$ & 7\\
+INT8 & $-128$ & 127\\
+UINT8 & 0 & 255\\
+INT16 & $-32\,768$ & $32\,767$\\
+UINT16 & 0 & $65\,535$\\
+INT32 & $-2^{31}$ & $2^{31}-1$\\\bottomrule\end{tabular}\end{center}
+Ở FP16, BF16 và FP32, số bit dành cho số mũ lần lượt là 5, 8 và 8. Phần phân số lần lượt có 10, 7 và 23 bit. Với số chuẩn hóa, khoảng cách từ 1 đến số biểu diễn kế tiếp lớn hơn 1 lần lượt là $2^{-10}$, $2^{-7}$ và $2^{-23}$. Đại lượng này thường được gọi là machine epsilon. BF16 giữ được miền số mũ rộng nhưng khó phân biệt hai giá trị gần nhau quanh 1 hơn FP16.
+
+Số subnormal giúp biểu diễn giá trị rất nhỏ với độ chính xác tương đối giảm dần. Khi đọc dữ liệu calibration, tách riêng NaN và các giá trị vô cực, ghi lại vị trí phát sinh trước khi lấy cực trị. Với tham chiếu bằng 0, dùng sai số tuyệt đối vì không thể chia cho trị tuyệt đối của tham chiếu.
+\bkExample{Với đầu vào 130, saturation ở biên trên INT8 cho 127. Nếu hệ thống quy định wraparound theo modulo 256, cùng mẫu bit lại cho $-126$. Phải kiểm tra quy tắc của phép chuyển kiểu đang dùng.}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Chọn miền, clipping và saturation là cùng một thao tác.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Chọn miền, clipping và saturation là cùng một thao tác.\par
         \textbf{Đính chính:} Chọn miền xác định hai ngưỡng; clipping ánh xạ giá trị ngoài ngưỡng về biên gần nhất; saturation là hành vi trả về biên dtype khi phép toán vượt miền.
-  \item \textbf{Hiểu nhầm:} Overflow luôn dẫn đến saturation.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Overflow luôn dẫn đến saturation.\par
         \textbf{Đính chính:} Một phép cộng số nguyên có thể cuộn vòng nếu đặc tả quy định như vậy.
-  \item \textbf{Hiểu nhầm:} FP16 chỉ là FP32 bị cắt đôi số bit.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} FP16 chỉ là FP32 bị cắt đôi số bit.\par
         \textbf{Đính chính:} Cách mã hóa và rounding phải tuân theo dtype hoặc chuẩn cụ thể.
-  \item \textbf{Hiểu nhầm:} Một bit pattern luôn biểu diễn cùng một số.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Một bit pattern luôn biểu diễn cùng một số.\par
         \textbf{Đính chính:} Cùng \(\mathtt{\ExampleTwosComplementAllOnesBits}_2\) có thể là \(\ExampleUintEightMaximum\) hoặc \(\ExampleTwosComplementAllOnesDecoded\); phải đọc kèm dtype.
-  \item \textbf{Hiểu nhầm:} Underflow là giá trị âm vượt biên dưới.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Underflow là giá trị âm vượt biên dưới.\par
         \textbf{Đính chính:} Underflow mô tả độ lớn quá nhỏ để biểu diễn theo cách thông thường.
 \end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Kiểm tra kiểu dữ liệu tại từng đầu vào. Cùng một mẫu bit có thể làm đổi cả dấu của giá trị khi một phía đọc INT8 và phía còn lại đọc UINT8.
+\section{Tóm tắt chương}
+Để đọc một giá trị cần biết kiểu số, độ rộng và quy tắc làm tròn. Kiểm tra cả hai biên trước khi chọn miền lượng tử hóa.
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

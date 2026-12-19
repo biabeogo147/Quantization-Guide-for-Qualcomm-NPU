@@ -1,0 +1,68 @@
+[
+  {
+    "filename": "chapter01-inference-motivation.tex",
+    "title": "Inference và lý do cần quantization",
+    "label": "chap:inference-motivation",
+    "part": 1
+  },
+  {
+    "filename": "chapter02-number-representation.tex",
+    "title": "Biểu diễn số và sai số số học",
+    "label": "chap:number-representation",
+    "part": 1
+  },
+  {
+    "filename": "chapter03-tensor-computation.tex",
+    "title": "Tensor và phép tính trong neural network",
+    "label": "chap:tensor-computation",
+    "part": 1
+  },
+  {
+    "filename": "chapter04-linear-quantization.tex",
+    "title": "Quantization tuyến tính: scale và zero-point",
+    "label": "chap:linear-quantization",
+    "part": 2
+  },
+  {
+    "filename": "chapter05-range-and-granularity.tex",
+    "title": "Chọn range, clipping, outlier và granularity",
+    "label": "chap:range-and-granularity",
+    "part": 2
+  },
+  {
+    "filename": "chapter06-integer-inference.tex",
+    "title": "Tính toán integer, accumulator và requantization",
+    "label": "chap:integer-inference",
+    "part": 2
+  },
+  {
+    "filename": "chapter07-ptq-and-calibration.tex",
+    "title": "PTQ, calibration, static và dynamic quantization",
+    "label": "chap:ptq-and-calibration",
+    "part": 3
+  },
+  {
+    "filename": "chapter08-qat-and-mixed-precision.tex",
+    "title": "QAT, fake quantization và mixed precision",
+    "label": "chap:qat-and-mixed-precision",
+    "part": 3
+  },
+  {
+    "filename": "chapter09-accelerator-constraints.tex",
+    "title": "Accelerator, backend và ràng buộc Qualcomm",
+    "label": "chap:accelerator-constraints",
+    "part": 4
+  },
+  {
+    "filename": "chapter10-asr-quantization.tex",
+    "title": "Quantization cho ASR",
+    "label": "chap:asr-quantization",
+    "part": 4
+  },
+  {
+    "filename": "chapter11-evaluation-and-decision.tex",
+    "title": "Đánh giá và quyết định triển khai",
+    "label": "chap:evaluation-and-decision",
+    "part": 4
+  }
+]

@@ -22,7 +22,7 @@ def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, default=Path("glossary/symbols.csv"))
-    parser.add_argument("--chapters", type=Path, default=Path("chapters/part1"))
+    parser.add_argument("--chapters", type=Path, default=Path("chapters"))
     return parser.parse_args()
 
 

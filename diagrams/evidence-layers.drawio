@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="evidence-layers" name="Trang 1">
+    <mxGraphModel page="0" grid="1" gridSize="10" pageWidth="800" pageHeight="82">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" vertex="1" value="Xác minh&#10;tệp và ID" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="0" y="0" width="140" height="80" />
+        </mxCell>
+        <mxCell id="3" parent="1" vertex="1" value="Đối chiếu&#10;số học" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#EDF2F7;strokeColor=#122E46;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="165" y="0" width="140" height="80" />
+        </mxCell>
+        <mxCell id="4" parent="1" edge="1" style="edgeStyle=none;rounded=0;strokeWidth=1.8;strokeColor=#122E46;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" source="2" target="3">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="140" y="40" />
+            <mxPoint as="targetPoint" x="165" y="40" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="5" parent="1" vertex="1" value="Xác nhận&#10;nơi chạy" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="330" y="0" width="140" height="80" />
+        </mxCell>
+        <mxCell id="6" parent="1" edge="1" style="edgeStyle=none;rounded=0;strokeWidth=1.8;strokeColor=#122E46;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" source="3" target="5">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="305" y="40" />
+            <mxPoint as="targetPoint" x="330" y="40" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="7" parent="1" vertex="1" value="Đo chi phí&#10;thực thi" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#EDF2F7;strokeColor=#122E46;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="495" y="0" width="140" height="80" />
+        </mxCell>
+        <mxCell id="8" parent="1" edge="1" style="edgeStyle=none;rounded=0;strokeWidth=1.8;strokeColor=#122E46;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" source="5" target="7">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="470" y="40" />
+            <mxPoint as="targetPoint" x="495" y="40" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="9" parent="1" vertex="1" value="Kiểm tra&#10;ứng dụng" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="660" y="0" width="140" height="80" />
+        </mxCell>
+        <mxCell id="10" parent="1" edge="1" style="edgeStyle=none;rounded=0;strokeWidth=1.8;strokeColor=#122E46;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" source="7" target="9">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="635" y="40" />
+            <mxPoint as="targetPoint" x="660" y="40" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -5,7 +5,7 @@ Phạm vi: chỉ `Quantization Guide for Qualcomm NPU`; không sửa `BKMeeting`
 
 ## Artifact và khả năng phục hồi
 
-- Bản sao nguồn trước khi sửa: `D:\DS-AI\BKMeeting-Research\Quantization Guide for Qualcomm NPU.backup-20260722-052027.zip`.
+- Bản sao nguồn trước khi sửa: `Quantization Guide for Qualcomm NPU.backup-20260722-052027.zip`.
 - Baseline: `build/baseline/main.pdf`, 105 trang Letter; log tại `build/baseline/main.log` và `build/baseline/build-console.txt`.
 - PDF cuối: `build/main.pdf`, 93 trang Letter.
 - Build kiểm tra độc lập đã được thực hiện bằng helper LaTeX với TeX Live 2025, LuaLaTeX, `latexmk` và Biber; thư mục artifact phụ `build/helper/` đã được xóa sau nghiệm thu.
@@ -112,7 +112,7 @@ Phạm vi: chỉ `Quantization Guide for Qualcomm NPU`; không sửa `BKMeeting`
 
 ## Kiểm định đã chạy
 
-- `D:\Anaconda\envs\speech2text\python.exe scripts\verify_all.py --update-generated`: đạt.
+- `python scripts\verify_all.py --update-generated`: đạt.
 - 71 unit test: đạt.
 - Term audit: 153/153 thuật ngữ đạt.
 - Symbol audit: 107/107 ký hiệu đạt.

@@ -11,6 +11,28 @@ Chương chỉ cần phép nhân, phép chia, đơn vị bit, byte và giây. C�
 Một mô hình đạt chất lượng tốt trên máy phát triển vẫn có thể khởi động chậm, dùng quá nhiều bộ nhớ hoặc tiêu thụ quá nhiều pin trên thiết bị. Bài toán triển khai vì thế không chỉ là ``mô hình có dự đoán đúng không'', mà còn là ``mỗi dự đoán tốn bao nhiêu tài nguyên và có thật sự chạy trên bộ xử lý mong muốn không''.
 
 \section{Khái niệm mới}
+\subsection*{Đọc số đo trên thiết bị}
+\label{term:throughput}\FirstTerm{throughput}{Throughput} là số đơn vị công việc hoàn thành trong một đơn vị thời gian.
+\label{term:startup}\FirstTerm{startup}{Startup} là giai đoạn khởi động, có thể bao gồm nạp mô hình và tạo phiên.
+\label{term:memory-footprint}\FirstTerm{memory-footprint}{Memory footprint} mô tả lượng bộ nhớ bị chiếm dụng tại thời điểm quan sát.
+\label{term:energy}\FirstTerm{energy}{Energy} là năng lượng tiêu thụ trong khoảng đo, tính bằng joule.
+\Needspace{11\baselineskip}\begin{equation}\lambda=C/T_{\text{elapsed}}\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+\item \label{sym:completed-work}\FirstSymbol{completed-work}{C} là số yêu cầu đã hoàn tất.
+\item \label{sym:elapsed-time}\FirstSymbol{elapsed-time}{T_{\text{elapsed}}} là thời gian quan sát dương, tính bằng giây.
+\item \label{sym:throughput-rate}\FirstSymbol{throughput-rate}{\lambda} là số yêu cầu mỗi giây.
+\end{itemize}
+\FormulaMeaning Xử lý 20 yêu cầu trong 4 giây cho 5 yêu cầu mỗi giây. Nếu có xử lý song song, chưa thể suy ra thời gian chờ của một yêu cầu.
+\begin{equation}\rho=T_{\text{old}}/T_{\text{new}}\end{equation}
+Trong đó:
+\begin{itemize}[leftmargin=*,nosep]
+\item \label{sym:old-latency}\FirstSymbol{old-latency}{T_{\text{old}}} là thời gian của cấu hình đối chứng.
+\item \label{sym:new-latency}\FirstSymbol{new-latency}{T_{\text{new}}} là thời gian dương của cấu hình mới, cùng đơn vị.
+\item \label{sym:speedup}\FirstSymbol{speedup}{\rho} là tỷ số tăng tốc.
+\end{itemize}
+\FormulaMeaning Nếu cùng công việc giảm từ 12 ms xuống 8 ms thì tỷ số là 1,5. Chi phí khởi động cần được tách riêng nếu người dùng mở phiên mới cho mỗi lần gọi.
+
 \label{term:machine-learning}\FirstTerm{machine-learning}{Machine Learning (học máy, viết tắt là ML)} là phương pháp xây dựng hệ thống học quy luật từ dữ liệu để tạo dự đoán hoặc quyết định, thay vì viết riêng từng luật đầu ra.
 
 \label{term:deep-learning}\FirstTerm{deep-learning}{Deep Learning (học sâu, viết tắt là DL)} là một nhánh của học máy sử dụng nhiều lớp biến đổi liên tiếp để học biểu diễn dữ liệu.
@@ -47,7 +69,7 @@ Hãy hình dung tham số là sách trong kho, tensor là các kiện hàng đan
 \section{Giải thích toán học}
 Mục đích của công thức sau là ước lượng cận dưới dung lượng tham số:
 \begin{equation}
-  M=\frac{N b_{\text{bit}}}{8}.
+  M=\left\lceil\frac{N b_{\text{bit}}}{8}\right\rceil.
   \label{eq:model-size-bytes}
 \end{equation}
 Trong đó:
@@ -56,7 +78,7 @@ Trong đó:
   \item \label{sym:parameter-count}\FirstSymbol{parameter-count}{N}: số tham số, là số nguyên không âm và không thứ nguyên;
   \item \label{sym:bit-width}\FirstSymbol{bit-width}{b_{\text{bit}}}: số bit trên mỗi tham số, là số nguyên dương.
 \end{itemize}
-\FormulaMeaning Tích \(N b_{\text{bit}}\) là tổng số bit; phép chia cho \(8\) đổi kết quả sang byte.
+\FormulaMeaning Tích \(N b_{\text{bit}}\) là tổng số bit; phép chia cho \(8\) đổi kết quả sang byte. Làm tròn lên vì 3 tham số 4 bit cần 2 byte.
 \FormulaConditions Công thức giả định mọi tham số có cùng độ rộng và được đóng gói liên tục; metadata, alignment, padding và tensor trung gian chưa được tính.
 
 \section{Ví dụ số cụ thể}
@@ -78,14 +100,31 @@ Xét mạng có \(100\) triệu tham số. Áp dụng Công thức~\eqref{eq:mod
 \end{table}
 INT8 dùng ít byte hơn FP32 trong ví dụ đã xác minh. Đây chưa phải kết quả tốc độ: cần đo \Term{startup}{thời gian khởi động}, \Term{latency}{độ trễ}, \Term{throughput}{thông lượng}, \Term{memory-footprint}{bộ nhớ} và \Term{energy}{năng lượng} trên chính thiết bị đích.
 
+\subsection*{Từ tệp đến lần gọi đầu tiên}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lrrX@{}}\toprule
+Kiểu & Byte & $10^6$ phần tử & Khi đọc số liệu\\\midrule
+FP32 & 4 & 4 MB & Dùng làm đối chứng trong ví dụ.\\
+INT16 & 2 & 2 MB & Giữ nhiều mức hơn INT8.\\
+INT8 & 1 & 1 MB & Cần bước lượng tử và mã biểu diễn số 0.\\\bottomrule
+\end{tabularx}\end{center}
+Một MB ở đây là một triệu byte. Bảng chỉ tính phần tử lưu liên tục. Nếu mỗi lượt phải đọc lại trọng số từ bộ nhớ, băng thông có thể giới hạn tốc độ. Khi trọng số đã trong bộ nhớ đệm, giảm kích thước tệp có thể ít ảnh hưởng hơn chi phí điều phối.
+\bkNote{Chọn một thao tác người dùng, chẳng hạn mở ứng dụng và nhận câu đầu tiên. Đo từ lúc mở đến lúc có kết quả, rồi tách thời gian tạo phiên khỏi các lần gọi tiếp theo. So cùng thiết bị, cùng đầu vào và cùng điều kiện khởi động.}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Tệp nhỏ hơn chắc chắn chạy nhanh hơn.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Tệp nhỏ hơn chắc chắn chạy nhanh hơn.\par
         \textbf{Đính chính:} Runtime có thể giải nén, đổi kiểu, chèn bản sao hoặc chuyển operator không hỗ trợ về \Acronym{cpu}{CPU}; kích thước tệp không quyết định riêng độ trễ.
-  \item \textbf{Hiểu nhầm:} Biên dịch thành công hoặc thấy execution provider đồng nghĩa operator đã chạy trên \Acronym{npu}{NPU}.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Biên dịch thành công hoặc thấy execution provider đồng nghĩa operator đã chạy trên \Acronym{npu}{NPU}.\par
         \textbf{Đính chính:} Hai dấu hiệu đó chỉ chứng minh thành phần phần mềm hiện diện. Cần bằng chứng phân vùng đồ thị, nhật ký thực thi hoặc profile từng operator; Chương~\ref{chap:accelerator-constraints} hệ thống hóa các lớp bằng chứng này.
-  \item \textbf{Hiểu nhầm:} Thông lượng cao đồng nghĩa mọi yêu cầu có độ trễ thấp.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Thông lượng cao đồng nghĩa mọi yêu cầu có độ trễ thấp.\par
         \textbf{Đính chính:} Ghép nhiều mẫu thành một nhóm xử lý chung có thể tăng thông lượng nhưng làm một yêu cầu chờ lâu hơn.
-  \item \textbf{Hiểu nhầm:} Dung lượng tệp bằng \Term{memory-footprint}{bộ nhớ chiếm dụng}.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Dung lượng tệp bằng \Term{memory-footprint}{bộ nhớ chiếm dụng}.\par
         \textbf{Đính chính:} Tensor trung gian và vùng làm việc có thể làm bộ nhớ chiếm dụng lớn hơn nhiều so với phần tham số.
 \end{itemize}
+
+\section{Liên hệ với inference và NPU}
+Khi chuyển mô hình lên thiết bị, hãy đo riêng thời gian nạp, thời gian gọi sau warm-up và bộ nhớ của tiến trình.
+\section{Tóm tắt chương}
+Dung lượng tham số ước tính từ số phần tử và độ rộng bit. Độ trễ, bộ nhớ khi chạy và năng lượng cần bằng chứng đo riêng.
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

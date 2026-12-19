@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit the exact Part I chapter scaffold and inclusion order."""
+"""Audit the four-part chapter scaffold and inclusion order."""
 
 from __future__ import annotations
 
@@ -9,19 +9,9 @@ import sys
 from pathlib import Path
 
 
-CHAPTERS = [
-    ("chapter01-inference-motivation.tex", "Inference và lý do cần quantization", "chap:inference-motivation"),
-    ("chapter02-number-representation.tex", "Biểu diễn số và sai số số học", "chap:number-representation"),
-    ("chapter03-tensor-computation.tex", "Tensor và phép tính trong neural network", "chap:tensor-computation"),
-    ("chapter04-linear-quantization.tex", "Quantization tuyến tính: scale và zero-point", "chap:linear-quantization"),
-    ("chapter05-range-and-granularity.tex", "Chọn range, clipping, outlier và granularity", "chap:range-and-granularity"),
-    ("chapter06-integer-inference.tex", "Tính toán integer, accumulator và requantization", "chap:integer-inference"),
-    ("chapter07-ptq-and-calibration.tex", "PTQ, calibration, static và dynamic quantization", "chap:ptq-and-calibration"),
-    ("chapter08-qat-and-mixed-precision.tex", "QAT, fake quantization và mixed precision", "chap:qat-and-mixed-precision"),
-    ("chapter09-accelerator-constraints.tex", "Accelerator, backend và ràng buộc Qualcomm", "chap:accelerator-constraints"),
-    ("chapter10-asr-quantization.tex", "Quantization cho ASR", "chap:asr-quantization"),
-    ("chapter11-evaluation-and-decision.tex", "Đánh giá và quyết định triển khai", "chap:evaluation-and-decision"),
-]
+import json
+INDEX = json.loads((Path(__file__).resolve().parents[1] / "chapters/index.json").read_text(encoding="utf8"))
+CHAPTERS = [(r["filename"],r["title"],r["label"]) for r in INDEX]
 SECTIONS = [
     "Mục tiêu học tập", "Kiến thức tiên quyết", "Vấn đề cần giải quyết",
     "Khái niệm mới", "Giải thích trực giác", "Giải thích toán học",
@@ -34,7 +24,7 @@ SECTIONS = [
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chapters", type=Path, default=Path("chapters/part1"))
+    parser.add_argument("--chapters", type=Path, default=Path("chapters"))
     parser.add_argument("--main", type=Path, default=Path("main.tex"))
     return parser.parse_args()
 
@@ -43,7 +33,7 @@ def main() -> int:
     """Run the chapter audit."""
     args = parse_args()
     try:
-        actual_files = sorted(args.chapters.glob("*.tex"))
+        actual_files = sorted(args.chapters.rglob("*.tex"))
         main_text = args.main.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"ERROR: cannot audit chapters: {exc}")
@@ -99,10 +89,14 @@ def main() -> int:
                     )
 
     inclusion_pattern = re.compile(
-        r"\\(?:input|include)\{chapters/part1/([^}]+)\}"
+        r"\\(?:input|include)\{chapters/part[1-4]/([^}]+)\}"
     )
     inclusions = inclusion_pattern.findall(main_text)
     expected_inclusions = [Path(name).stem for name in expected_names]
+    if args.chapters == Path("chapters"):
+        targets = [f"chapters/part{r['part']}/{Path(r['filename']).stem}" for r in INDEX]
+        if re.findall(r"\\(?:input|include)\{(chapters/[^}]+)\}", main_text) != targets:
+            errors.append("Unexpected chapter path or part")
     if inclusions != expected_inclusions:
         errors.append(
             f"main.tex inclusion order mismatch: expected {expected_inclusions}; found {inclusions}"

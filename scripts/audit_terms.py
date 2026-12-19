@@ -23,7 +23,7 @@ def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, default=Path("glossary/terms.csv"))
-    parser.add_argument("--chapters", type=Path, default=Path("chapters/part1"))
+    parser.add_argument("--chapters", type=Path, default=Path("chapters"))
     parser.add_argument("--forbid", action="append", default=[], metavar="PHRASE")
     return parser.parse_args()
 
@@ -31,7 +31,7 @@ def parse_args() -> argparse.Namespace:
 def audit_forbidden(chapter_dir: Path, phrases: list[str]) -> list[str]:
     """Return forbidden-phrase findings from chapter sources."""
     errors: list[str] = []
-    for path in sorted(chapter_dir.glob("*.tex")):
+    for path in sorted(chapter_dir.rglob("*.tex")):
         lowered = path.read_text(encoding="utf-8").casefold()
         for phrase in phrases:
             if phrase.casefold() in lowered:

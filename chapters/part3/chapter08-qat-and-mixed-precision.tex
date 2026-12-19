@@ -89,39 +89,52 @@ Chọn $x=0.26$, $s=0.1$, $z=0$, $q_{\min}=-8$, $q_{\max}=7$, và rounding ties-
 Error theo quy ước $e=x-\widetilde{x}$ là $0.26-0.3=\ExampleFakeQuantInputError$. Forward vì thế thật sự nhìn thấy giá trị $0.3$, không phải $0.26$. Nếu $x$ ở trong clipping range, STE của Công thức~\eqref{eq:ste-approximation} truyền gradient xấp xỉ với hệ số $1$. Nếu $x=2.0$, mã trước clip là $20$ rồi bị clip xuống $7$; nhánh STE minh họa cho gradient bằng $0$. Con số $0$ là quy ước backward, không thay đổi việc output forward bị bão hòa tại $0.7$.
 
 Bảng~\ref{tab:mixed-precision-decision-example} là một kịch bản giả định trên cùng validation set và cùng runtime target. Các điểm metric là dữ liệu thử nghiệm giả định, không phải dự đoán toán học.
+
 \begin{table}[htbp]
   \centering
-  \caption{Kịch bản quyết định từ PTQ đến QAT; số liệu chỉ minh họa.}
+  \caption{Ví dụ giả định về tỷ lệ dự đoán đúng trên 100 mẫu. Cao hơn là tốt hơn, yêu cầu ít nhất 94\%.}
   \label{tab:mixed-precision-decision-example}
   \begin{tabularx}{\linewidth}{@{}lcl>{\raggedright\arraybackslash}X@{}}
     \toprule
-    Cấu hình & Metric & Chi phí tương đối & Diễn giải \\
+    Cấu hình & Đúng & Chi phí tương đối & Diễn giải \\
     \midrule
     FP32 baseline & 95 & cao & mốc chất lượng \\
-    PTQ W8A8 & 88 & thấp & chưa đạt gate \\
-    PTQ W8A16 & 93 & trung bình & activation precision hữu ích \\
-    selective W8A16 & 94 & giữa hai mức & chỉ nâng layer nhạy \\
-    QAT W8A8 & 94 & inference thấp; development cao & weight thích nghi noise \\
+    PTQ W8A8 & 88 & thấp & chưa đạt \\
+    PTQ W8A16 & 93 & trung bình & tăng 5 điểm, còn thiếu 1 \\
+    selective W8A16 & 94 & giữa hai mức & đạt, chỉ đổi lớp nhạy \\
+    QAT W8A8 & 94 & thấp khi inference & đạt mục tiêu \\
     \bottomrule
   \end{tabularx}
 \end{table}
 Nếu target chỉ hỗ trợ W8A8 cho operator đang xét, dòng W8A16 không phải ứng viên dù metric tốt. Nếu QAT W8A8 đạt chất lượng nhưng export dùng encoding khác training, kết quả bảng không chuyển thành bằng chứng deployment. AIMET QuantSim mô phỏng quantization trên phần cứng float và AIMET mô tả QAT là fine-tune trong quantization noise; artifact vẫn phải được export rồi kiểm tra trên target \cite{aimetQuantSim,aimetQat}.
 
+\subsection*{Thay đổi từng yếu tố để tìm lớp nhạy cảm}
+Dùng lại $X$ và $W$ trong chương 3. Sai số $0{,}04$ đến từ giá trị $0{,}54$ của đầu vào trong khi trọng số đều nằm trên lưới. Để kiểm tra nguyên nhân, giữ nguyên trọng số đã lượng tử hóa, thay riêng activation bằng bản tham chiếu và so đầu ra trước khi đổi scale lần cuối. Với một mạng lớn, có thể làm tương tự theo nhóm operator rồi thu hẹp tới từng lớp.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+Ứng viên & Điều muốn kiểm tra & Cần xác nhận\\\midrule
+W8A8 & Độ nhạy khi giảm số bit activation & Chất lượng theo nhóm mẫu và chi phí chuyển kiểu.\\
+W8A16 & Ảnh hưởng của lưới activation mịn hơn khi giữ range & Mức hỗ trợ cho từng phép toán và bộ nhớ trung gian.\\
+W16A16 & Độ nhạy của trọng số khi giữ độ rộng activation & Kernel khả dụng và chi phí bộ nhớ.\\\bottomrule\end{tabularx}\end{center}
+\includegraphics[width=\linewidth]{diagrams/decision.pdf}
+\par\smallskip
+Nếu thống kê lệch miền dữ liệu, sửa tập calibration trước. Nếu chỉ một nhóm lớp nhạy cảm, thử thay precision tại nhóm đó. Khi PTQ vẫn thiếu chất lượng và có dữ liệu huấn luyện phù hợp, mới cân nhắc QAT. Cần đánh giá lại trên tập độc lập sau mỗi thay đổi.
+\bkWarning{Bảng là danh sách phương án phân tích. Từng đích biên dịch có thể hỗ trợ một tập kiểu dữ liệu khác nhau. BKMeeting chưa đo đủ ba cấu hình trong cùng điều kiện.}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Fake quantization dùng kernel số nguyên của NPU trong forward pass.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Fake quantization dùng kernel số nguyên của NPU trong forward pass.\par
         \textbf{Đính chính:} Phần lớn phép tính mô phỏng vẫn có thể là float.
-  \item \textbf{Hiểu nhầm:} STE là đạo hàm chính xác của round.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} STE là đạo hàm chính xác của round.\par
         \textbf{Đính chính:} STE là xấp xỉ; kết quả phụ thuộc recipe, learning rate, clipping và khởi tạo encoding.
-  \item \textbf{Hiểu nhầm:} QAT sửa được mọi ràng buộc backend.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} QAT sửa được mọi ràng buộc backend.\par
         \textbf{Đính chính:} QAT không làm operator unsupported thành supported, không hợp lệ hóa dynamic shape và không xóa chi phí transfer.
-  \item \textbf{Hiểu nhầm:} W8A16 mô tả đầy đủ contract số học.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} W8A16 mô tả đầy đủ contract số học.\par
         \textbf{Đính chính:} Ký hiệu này không cho biết signedness, granularity, accumulator hoặc output dtype.
-  \item \textbf{Hiểu nhầm:} Mixed precision luôn có lợi.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Mixed precision luôn có lợi.\par
         \textbf{Đính chính:} Đổi dtype có thể chèn conversion hoặc phá fusion.
-  \item \textbf{Hiểu nhầm:} MSE theo layer tỷ lệ trực tiếp với metric nhiệm vụ.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} MSE theo layer tỷ lệ trực tiếp với metric nhiệm vụ.\par
         \textbf{Đính chính:} Layer có MSE lớn chưa chắc làm metric nhiệm vụ giảm lớn, còn sai số nhỏ ở output quyết định có thể đổi dự đoán.
-  \item \textbf{Hiểu nhầm:} Metric QAT simulation thay thế validation artifact trên thiết bị.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Metric QAT simulation thay thế validation artifact trên thiết bị.\par
         \textbf{Đính chính:} Artifact export vẫn phải được kiểm tra bằng runtime đích.
 \end{itemize}
 
@@ -132,3 +145,16 @@ Với NPU, training configuration nên bám contract triển khai: cùng clippin
 
 \section{Tóm tắt chương}
 Fake quantization ghép dequantization sau quantization để đưa noise vào forward float. STE truyền gradient xấp xỉ qua rounding nhưng không phải đạo hàm thật. QAT cập nhật weight trong noise; sensitivity tìm layer cần chú ý; mixed precision dành precision cao hơn cho vùng nhạy. W8A8 và W8A16 chỉ mô tả bit-width weight/activation. Mọi cấu hình vẫn phải khớp contract của backend và được xác minh trên artifact export.
+
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{41mm}X@{}}\toprule
+Thuật ngữ & Cách áp dụng khi kiểm tra\\\midrule
+Fake quantization & Mô phỏng độ phân giải hữu hạn ở chiều tính đầu ra. Kiểm tra hai đầu lưới và điểm nằm giữa hai mức.\\[4pt]
+Straight-Through Estimator & Quy tắc xấp xỉ gradient ở chiều ngược. Ghi rõ miền nào cho gradient đi qua và cách xử lý ngoài miền.\\[4pt]
+Mixed precision & Dùng nhiều độ rộng bit. Lập danh sách lớp, kiểu đầu vào và đầu ra, cùng nơi cần chuyển kiểu.\\[4pt]
+Sensitivity analysis & Thay riêng một lớp hoặc nhóm lớp, đo lại cùng chỉ số trên cùng dữ liệu.\\[4pt]
+\bottomrule\end{tabularx}\end{center}
+\bkNote{Trong Bảng 8.1, hai cách đạt 94 câu đúng trên 100. Nếu thiếu dữ liệu huấn luyện, có thể thử tăng độ rộng ở các lớp nhạy cảm trước. Khi chi phí chuyển kiểu lớn, cần so thời gian trên đích trước khi chọn.}

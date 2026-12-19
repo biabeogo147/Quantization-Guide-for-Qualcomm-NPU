@@ -35,6 +35,7 @@ Per-tensor giống dùng một thước cho mọi hàng. Nếu một hàng chứ
 \input{figures/part1/range-outlier-comparison}
 
 \section{Giải thích toán học}
+Khi dùng quy ước affine có mã cho số thực 0, mỗi kênh cần có biên dưới không dương và biên trên không âm. Mở rộng miền về 0 trước khi tính scale và xử lý riêng kênh hằng bằng 0.
 Với khoảng symmetric $[-\tau,\tau]$, \label{sym:clipping-threshold-symbol}\FirstSymbol{clipping-threshold-symbol}{\tau} là ngưỡng thực dương, dtype float và cùng đơn vị tensor. Nếu mã có biên đối xứng hữu dụng $[-Q,Q]$, $Q$ là số nguyên dương không thứ nguyên, scale là
 \begin{equation}
   s_{\mathrm{sym}}=\frac{\tau}{Q}.
@@ -59,7 +60,7 @@ Trong per-channel, \label{sym:channel-index}\FirstSymbol{channel-index}{c}$\in\{
 Trong đó:
 \begin{itemize}[leftmargin=*,nosep]
   \item \(s_c\): scale của channel \(c\);
-  \item \(x_{\min,c},x_{\max,c}\): hai biên thực quan sát trong channel \(c\);
+  \item \(x_{\min,c},x_{\max,c}\): hai biên sau khi mở rộng miền để chứa 0 ở kênh \(c\);
   \item \(q_{\min},q_{\max}\): hai biên mã dùng chung.
 \end{itemize}
 \FormulaMeaning Mỗi lát tự tính scale từ miền riêng nhưng dùng cùng số bước mã.
@@ -127,9 +128,9 @@ Trong đó:
 \section{Ví dụ số cụ thể}
 Xét weight có hai channel: channel nhỏ $[-1,1]$, channel lớn $[-8,8]$, dùng mã symmetric $[-2,2]$. Per-tensor phải phủ $[-8,8]$, nên $s=16/4=\ExampleOutlierPerTensorScale$. Hai giá trị $-1,1$ chia $4$ rồi round đều thành mã $0$, tái tạo thành $0$. Per-channel cho channel nhỏ $s_1=2/4=\ExampleOutlierSmallChannelScale$, nên $-1,1$ thành mã $-2,2$ và tái tạo đúng; channel lớn vẫn dùng scale $4$. Lợi ích này không miễn phí: có hai scale và backend phải hỗ trợ đúng axis.
 
-Để thấy clipping có thể giảm MSE, tạo $N_{\text{metric}}=41$ mẫu: mười giá trị $2$, mười giá trị $-2$, mười giá trị $1$, mười giá trị $-1$, và một outlier $8$. Với range $[-8,8]$, scale $4$ và ties-to-even, bốn mươi giá trị nhỏ tái tạo thành $0$, còn outlier tái tạo đúng. Tổng bình phương error là $20\times4+20\times1=100$, nên MSE $=100/41\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseNoClipping}$.
+Để thấy clipping có thể giảm MSE, tạo $N_{\text{metric}}=41$ mẫu: mười giá trị $2$, mười giá trị $-2$, mười giá trị $1$, mười giá trị $-1$, và một outlier $8$. Với range $[-8,8]$, scale $4$ và ties-to-even, bốn mươi giá trị nhỏ tái tạo thành $0$, còn outlier tái tạo đúng. Tổng bình phương error là $20\times4+20\times1=100$, nên MSE $=100/41\approx\num[round-mode=places,round-precision=3]{\ExampleOutlierMseNoClipping}$.
 
-Nếu chủ động clip tại $\tau=2$, scale là $1$. Bốn mươi giá trị nhỏ tái tạo đúng; outlier $8$ thành $2$, error $6$, bình phương $36$. MSE $=36/41\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseWithClipping}$, nhỏ hơn. Tuy nhiên giá trị cực trị đã bị mất. Ví dụ chỉ chứng minh ``có thể'', không chứng minh threshold $2$ tốt cho mọi tensor hoặc task.
+Nếu chủ động clip tại $\tau=2$, scale là $1$. Bốn mươi giá trị nhỏ tái tạo đúng; outlier $8$ thành $2$, sai số tuyệt đối $6$, bình phương $36$. MSE $=36/41\approx\num[round-mode=places,round-precision=3]{\ExampleOutlierMseWithClipping}$, nhỏ hơn. Tuy nhiên giá trị cực trị đã bị mất. Ví dụ chỉ chứng minh ``có thể'', không chứng minh threshold $2$ tốt cho mọi tensor hoặc task.
 
 \begin{table}[htbp]
   \centering
@@ -137,25 +138,37 @@ Nếu chủ động clip tại $\tau=2$, scale là $1$. Bốn mươi giá trị 
   \label{tab:outlier-clipping}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
-    Cấu hình & scale & error outlier & MSE \\
+    Cấu hình & scale & $|e|$ của outlier & MSE \\
     \midrule
-    phủ $[-8,8]$ & \ExampleOutlierPerTensorScale & $0$ & $\frac{100}{41}\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseNoClipping}$ \\
-    clip $[-2,2]$ & $1$ & $6$ & $\frac{36}{41}\approx\pgfmathprintnumber[fixed,precision=3]{\ExampleOutlierMseWithClipping}$ \\
+    phủ $[-8,8]$ & \ExampleOutlierPerTensorScale & $0$ & $\frac{100}{41}\approx\num[round-mode=places,round-precision=3]{\ExampleOutlierMseNoClipping}$ \\
+    clip $[-2,2]$ & $1$ & $6$ & $\frac{36}{41}\approx\num[round-mode=places,round-precision=3]{\ExampleOutlierMseWithClipping}$ \\
     \bottomrule
   \end{tabular}
 \end{table}
 
+\subsection*{Chọn trục trước khi chọn số bit}
+Với $W$ kích thước $3\times2$ ở chương 3, per-tensor dùng một scale. Nếu chia theo kênh đầu ra, hai cột có thể dùng hai scale. Với per-group, cần ghi cụ thể nhóm gồm những phần tử nào và bước chia dọc trục nào. Ví dụ một ma trận có 64 hàng và hai cột, chia từng cột thành nhóm 32 hàng sẽ có bốn nhóm. Đổi thứ tự trục mà giữ nguyên chỉ số trục có thể làm thay đổi nhóm.
+
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+Mục đích & Cách đọc kết quả với sai số $e_i=x_i-\hat x_i$\\\midrule
+Độ lớn điển hình & MAE là trung bình của $|e_i|$. RMSE là căn bậc hai của trung bình $e_i^2$, cùng đơn vị với $x_i$.\\
+Trường hợp xấu nhất & Lưu $\max_i|e_i|$ cùng chỉ số để tìm kênh chịu ảnh hưởng.\\
+Tỷ số năng lượng & SQNR bằng $10\log_{10}(\sum x_i^2/\sum e_i^2)$ dB khi cả hai tổng dương.\\
+Hướng vector & Cosine similarity là tích vô hướng chia cho tích hai chuẩn. Cả hai vector phải khác 0.\\\bottomrule
+\end{tabularx}\end{center}
+\bkWarning{Nhân mọi phần tử của một vector khác 0 với 2 giữ cosine similarity bằng 1 nhưng có thể làm sai đáng kể biên độ. Chọn thêm một chỉ số đo độ lớn và kiểm tra chất lượng nhiệm vụ.}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Asymmetric luôn chính xác hơn symmetric.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Asymmetric luôn chính xác hơn symmetric.\par
         \textbf{Đính chính:} Miền, phân bố dữ liệu và backend cùng quyết định cấu hình phù hợp.
-  \item \textbf{Hiểu nhầm:} Per-channel luôn dùng được nếu nó giảm sai số weight.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Per-channel luôn dùng được nếu nó giảm sai số weight.\par
         \textbf{Đính chính:} Operator đích còn phải hỗ trợ đúng axis, dtype và encoding.
-  \item \textbf{Hiểu nhầm:} Clipping giảm MSE thì chắc chắn cải thiện nhiệm vụ.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Clipping giảm MSE thì chắc chắn cải thiện nhiệm vụ.\par
         \textbf{Đính chính:} Task có thể xấu đi nếu outlier mang thông tin quan trọng.
-  \item \textbf{Hiểu nhầm:} Cosine similarity gần \(1\) bảo đảm MSE nhỏ.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Cosine similarity gần \(1\) bảo đảm MSE nhỏ.\par
         \textbf{Đính chính:} Hai vector có thể cùng hướng nhưng khác độ lớn đáng kể.
-  \item \textbf{Hiểu nhầm:} Histogram calibration là phân bố tuyệt đối của production.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Histogram calibration là phân bố tuyệt đối của production.\par
         \textbf{Đính chính:} Histogram phụ thuộc số bin và dữ liệu đã quan sát.
 \end{itemize}
 
@@ -164,3 +177,6 @@ Granularity là một phần của operator contract, không chỉ là lựa ch�
 
 \section{Tóm tắt chương}
 Range quyết định scale; outlier có thể làm thưa các mức ở vùng dày đặc. Symmetric và asymmetric khác cách đặt khoảng và zero-point. Per-tensor dùng một encoding; per-channel/per-axis đổi metadata lấy độ phân giải cục bộ. Clipping đánh đổi error ở ngoại lai cho error ở số đông. MSE, MAE, cosine similarity và SQNR nhìn sai số theo các góc khác nhau, nhưng metric tensor không thay thế metric task và kiểm tra backend.
+
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.

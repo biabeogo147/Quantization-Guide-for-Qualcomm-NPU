@@ -1,0 +1,76 @@
+\appendix\bkAppendixMarks
+\chapter{Ứng dụng trong BKMeeting}
+\label{app:bk}
+Tập I, \emph{BKMeeting Technical Report}, trình bày các phép đo. Phụ lục này dùng dự án để minh họa cách chuyển từ nguyên lý đến quyết định kỹ thuật. Mỗi hàng chỉ ra nơi kiểm tra khi có một mô hình mới.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}p{32mm}Xl@{}}\toprule
+Bước & Áp dụng cho BKMeeting & Tập I\\\midrule
+Bài toán & Zipformer nhận dạng, VPCD khôi phục văn bản. Lưu cả hai đầu ra. & 1–2\\
+Đọc đồ thị & Ghi shape, tên node và vai trò của mỗi tệp trước khi chọn operator. & 4.2–4.3\\
+Chọn phạm vi & Đối chiếu MatMul thuộc encoder với các phép trong decoder. & 4.5–4.6\\
+Chọn precision & Đọc cấu hình W8A16 cùng quy tắc chọn tensor. & 4.4\\
+Calibration & Kiểm tra âm thanh, tiền tố decoder và mask. Tách khỏi dữ liệu chấm điểm. & 4.4, 6.2\\
+Biên dịch & Đối chiếu tên operator, kiểu dữ liệu, shape và tệp context đi kèm. & 4.7–4.8\\
+Kiểm chứng & Phân biệt kết quả trên host, sau biên dịch, đo từng khối và kiểm thử ứng dụng. & 6–7\\
+Quyết định & Khi bản thô khác nhau, kiểm tra bước nhận dạng trước. Giữ bằng chứng riêng về chất lượng dấu câu. & 8\\\bottomrule\end{tabularx}\end{center}
+\bkCase{Nếu nhánh tăng tốc trả văn bản khác, bắt đầu bằng ID bản ghi và bản thô. Tập I, mục 7.7 trình bày hai trường hợp cần nghe lại. Khoảng cách giữa hai logits trong chương 10 là minh họa toán học.}
+\section*{Tra cứu phiên bản}
+Tập I, bản 1.1 ở \path{BKMeeting/docs/report/main.pdf} trong bộ tài liệu. \href{https://github.com/biabeogo147/BKMeeting/tree/98dfdbb53c7e3771b96f329345878efae915bdf6/docs/evidence}{Mở hồ sơ thực nghiệm gốc}. Khi đọc ngoại tuyến, xem Phụ lục F của Report để tìm chương tương ứng. Khi kiểm tra mã, dùng commit \Code{98dfdbb} của BKMeeting. Mốc mã dùng để đọc implementation và thời điểm đo trong hồ sơ tháng 7/2026 có vai trò khác nhau.
+
+\chapter{Kiểm tra ví dụ số}
+\label{app:examples}
+Từ các ma trận ở chương 3, xác định phần tử đầu ra chịu ảnh hưởng khi chỉ phần tử $X_{11}$ thay đổi. Dùng hai ma trận sau để thực hiện lại phép tính mà chưa cần đọc kết quả.
+\[
+X=\mmInput,\qquad W=\mmWeight.
+\]
+\begin{enumerate}
+\item Nhân từng hàng với từng cột. Đối chiếu $P=\mmProduct$.
+\item Cộng $b=(0{,}25,-0{,}25)$. Đầu ra tham chiếu là $\mmExpected$.
+\item Với $s_x=s_w=0{,}5$, trừ zero-point khỏi từng mã đầu vào sau khi lượng tử hóa. Xác nhận tổng tích trước bias bằng $\mmAcc$.
+\item Cộng bias nguyên $(1,-1)$ rồi nhân với $0{,}5$ trước khi làm tròn đầu ra. Đối chiếu mã $\mmCodes$ và sai số tuyệt đối $\mmError$.
+\end{enumerate}
+\bkExample{Sai lệch chỉ có ở ô đầu tiên vì hàng thứ nhất của $W$ là $(1,0)$. Sai lệch ở đặc trưng đầu tiên nhân với 0 khi tính đầu ra thứ hai. Đây là cách dùng cấu trúc phép nhân để khoanh vùng sai số.}
+\clearpage
+\section*{Ví dụ về clipping}
+\begin{center}\begin{tabular}{lrrr}\toprule
+Ngưỡng & 3 & 4 & 8\\\midrule
+Scale & 1 & $4/3$ & $8/3$\\
+MSE & $\mseThree$ & $\mseFour$ & $\mseEight$\\\bottomrule\end{tabular}\end{center}
+Với ngưỡng 3 ở chương 7, chỉ mẫu 8 gây lỗi. Tổng bình phương sai số bằng $(8-3)^2=25$, cho MSE bằng $25/81\approx\mseThree$. Không trộn ví dụ này với tập 41 mẫu có cả giá trị âm trong chương 5.
+
+\subsection*{Tại sao tăng ngưỡng có thể làm tăng lỗi?}
+Khi $t=8$, các mức tái tạo là $0$, $8/3$, $16/3$ và $8$. Số 1 trở về 0, còn 2 và 3 cùng trở về $8/3$. Hai mươi lần xuất hiện của mỗi giá trị nhỏ khiến sai số tích lũy lớn hơn lợi ích từ việc giữ một mẫu có giá trị 8.
+\[
+\mathrm{MSE}=\frac{20}{81}\left(1+\frac49+\frac19\right)\approx\mseEight.
+\]
+\bkWarning{Nếu số 8 tượng trưng cho tín hiệu hiếm có ý nghĩa quan trọng, giảm MSE trên cả tập có thể đánh đổi bằng việc bỏ mất tín hiệu đó. Đối chiếu thêm chất lượng trên nhóm mẫu hiếm.}
+\subsection*{Cách thử một trường hợp mới}
+Giữ nguyên ba ngưỡng và tăng số lần xuất hiện của 8 từ một lên hai. Với $t=3$, tổng bình phương sai số tăng từ 25 lên 50. Với $t=8$, tổng này giữ nguyên vì 8 được tái tạo đúng. Mẫu số của cả hai bây giờ là 82. Thứ tự giữa hai phương án đã đảo chiều. Vì vậy tập calibration cần phản ánh cả tần suất xuất hiện, ngoài việc bao phủ các giá trị cực trị.
+\chapter{Tra cứu công thức}
+\label{app:formula}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}p{34mm}X@{}}\toprule
+Đại lượng & Biểu thức và điều kiện\\\midrule
+Dung lượng & $\lceil Nb/8\rceil$ byte khi đóng gói liên tục $N$ tham số, mỗi tham số $b$ bit.\\
+Scale & $s=(r_{\max}-r_{\min})/(q_{\max}-q_{\min})$ với hai miền không suy biến và biên thực đã gồm 0.\\
+Mã nguyên & $q=\operatorname{clip}(\operatorname{round}(x/s)+z,q_{\min},q_{\max})$. Công bố quy tắc làm tròn.\\
+Tái tạo & $\hat{x}=s(q-z)$. Sai số có dấu ở chương 4 là $x-\hat{x}$.\\
+Bias & $q_b=\operatorname{round}(b/(s_xs_w))$ khi bias được cộng vào tổng nguyên cùng scale, zero-point của bias bằng 0.\\
+Tổng tích & $\sum_i(q_{x,i}-z_x)(q_{w,i}-z_w)$. Nếu scale thay đổi theo chiều tích lũy, không tự ý đưa chung ra ngoài tổng.\\
+Cận độ lớn & $kX_{\max}W_{\max}+|q_b|$ với $k$ tích và các cận của mã đã trừ zero-point.\\
+Đổi scale & Tỷ số $s_xs_w/s_y$ khi tổng có scale $s_xs_w$ và $s_y>0$.\\
+Tỷ số tăng tốc & $T_{\text{old}}/T_{\text{new}}$ khi so cùng công việc và thời gian dương.\\
+WER, CER & $(S+D+I)/N$ với $N>0$ là số đơn vị tham chiếu. Phải ghi cách tách từ hoặc ký tự.\\\bottomrule\end{tabularx}\end{center}
+\bkWarning{Ký hiệu $b$ ở hai hàng lần lượt chỉ số bit và bias. Đọc theo từng công thức. Khi dùng per-channel, gắn scale vào đúng trục của trọng số và đầu ra.}
+
+\chapter{Khoanh vùng lỗi triển khai}
+\label{app:trouble}
+Trước tiên ghi lại mô hình, checksum, phiên bản phần mềm, thiết bị, đầu vào và bước đầu tiên gặp lỗi. Thay một yếu tố trong mỗi lần so sánh.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}p{32mm}XX@{}}\toprule
+Triệu chứng & Mở bằng chứng nào? & Cách xác nhận\\\midrule
+Lỗi khi chọn operator & Danh sách tên trong policy và đồ thị thực sau tối ưu. & Đối chiếu từng tên, kiểm tra node bị đổi hoặc gộp.\\
+Lỗi biên dịch & Log đầu tiên nêu domain, opset, dtype hoặc shape. & So với tài liệu đúng phiên bản backend và đích đã chọn.\\
+Lỗi nạp phiên & Tệp ONNX, đường dẫn context binary, checksum và thư viện theo ABI. & Đối chiếu bộ đã đóng gói với manifest.\\
+Chạy được nhưng chậm & Profile phân công, các lần chuyển tensor và chi phí tạo phiên. & Tách warm-up, khởi động và các lần gọi ổn định.\\
+Lệch token & Logits ở cùng bước với cùng tiền tố. & Tìm vị trí đầu tiên khác thứ hạng hoặc điều kiện dừng.\\
+PSS giảm, thời gian không giảm & Thời điểm đo PSS và lịch gọi từng khối. & Xác định phần còn chạy trên CPU và số lần gọi.\\
+Đúng từng khối, sai cả câu & Biên VAD, padding, token, trạng thái và bản thô. & So cùng ID và cùng đầu vào trước mỗi bước.\\\bottomrule\end{tabularx}\end{center}
+\bkNote{Một giả thuyết chỉ nên thành kết luận khi có thể cô lập biến liên quan và quan sát lại sự khác biệt. Ghi rõ bước chưa có dữ liệu.}

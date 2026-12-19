@@ -93,7 +93,7 @@ def scan_macros(
     allowed_kinds: tuple[str, ...],
 ) -> tuple[list[MacroUse], dict[str, list[MacroUse]], list[Path]]:
     """Scan macros and labels in sorted chapter-file order."""
-    files = sorted(chapter_dir.glob("*.tex"))
+    files = sorted(chapter_dir.rglob("*.tex"))
     kind_pattern = "|".join(re.escape(kind) for kind in allowed_kinds)
     macro_pattern = re.compile(rf"\\({kind_pattern})\s*\{{\s*([^{{}}]+?)\s*\}}")
     label_pattern = re.compile(r"\\label\s*\{\s*([^{}]+?)\s*\}")

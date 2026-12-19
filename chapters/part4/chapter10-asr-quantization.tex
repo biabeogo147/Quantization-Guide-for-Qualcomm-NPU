@@ -17,17 +17,39 @@ Ngoài ra, ASR không chỉ có một operator lớn. Frontend biến waveform t
 \section{Khái niệm mới}
 \label{term:asr}\FirstTerm{asr}{Automatic Speech Recognition (nhận dạng tiếng nói tự động, viết tắt là ASR)} là nhiệm vụ biến tín hiệu tiếng nói thành một chuỗi ký hiệu hoặc văn bản. NIST dùng WER làm metric chính và CER làm metric bổ sung trong OpenASR20; điều này minh họa rằng protocol đánh giá phải công bố đơn vị chấm điểm thay vì chỉ nói chung là ``độ chính xác'' \cite{nistOpenAsr20,nistOpenAsr20Plan}.
 
-\label{term:waveform}\FirstTerm{waveform}{Waveform (dạng sóng)} là dãy mẫu biên độ của tín hiệu âm thanh theo thời gian. \label{term:sample-rate}\FirstTerm{sample-rate}{Sample rate (tần số lấy mẫu)} là số mẫu được ghi trong một giây, đo bằng hertz; chẳng hạn $16\,000$ Hz nghĩa là $16\,000$ mẫu mỗi giây. Waveform thường là tensor một chiều theo thời gian, nhưng có thể có thêm axis batch hoặc channel.
+\label{term:waveform}\FirstTerm{waveform}{Waveform (dạng sóng)} là dãy mẫu biên độ của tín hiệu âm thanh theo thời gian.
 
-\label{term:frame}\FirstTerm{frame}{Frame (khung tín hiệu)} là một đoạn ngắn gồm các mẫu liên tiếp. Các frame thường chồng lấn để sự thay đổi giữa hai bước thời gian liền kề không quá đột ngột. \label{term:stft}\FirstTerm{stft}{Short-Time Fourier Transform (biến đổi Fourier thời gian ngắn, viết tắt là STFT)} áp dụng biến đổi Fourier lên từng frame để mô tả nội dung tần số thay đổi theo thời gian. \label{term:window-function}\FirstTerm{window-function}{Window function (hàm cửa sổ)} là dãy hệ số nhân với frame trước STFT nhằm kiểm soát ảnh hưởng của việc cắt tín hiệu tại hai biên.
+\label{term:sample-rate}\FirstTerm{sample-rate}{Sample rate (tần số lấy mẫu)} là số mẫu được ghi trong một giây, đo bằng hertz; chẳng hạn $16\,000$ Hz nghĩa là $16\,000$ mẫu mỗi giây. Waveform thường là tensor một chiều theo thời gian, nhưng có thể có thêm axis batch hoặc channel.
 
-\label{term:mel-filterbank}\FirstTerm{mel-filterbank}{Mel filterbank (bộ lọc Mel)} là một tập bộ lọc gộp năng lượng của các bin phổ thành các dải trên thang Mel. \label{term:log-mel}\FirstTerm{log-mel}{Log-Mel feature (đặc trưng log-Mel)} là logarit của năng lượng sau bộ lọc Mel, có thêm một ngưỡng sàn dương để tránh logarit của $0$. Tài liệu TorchAudio mô tả MelSpectrogram là phép ghép Spectrogram và MelScale; số Mel bin, window, hop, padding và chuẩn hóa đều là tham số, không phải hằng số phổ quát \cite{torchaudioMelSpectrogram}.
+\label{term:frame}\FirstTerm{frame}{Frame (khung tín hiệu)} là một đoạn ngắn gồm các mẫu liên tiếp. Các frame thường chồng lấn để sự thay đổi giữa hai bước thời gian liền kề không quá đột ngột.
 
-\label{term:asr-encoder}\FirstTerm{asr-encoder}{Encoder (bộ mã hóa)} biến chuỗi frame đặc trưng thành biểu diễn âm học bậc cao. \label{term:asr-decoder}\FirstTerm{asr-decoder}{Decoder (bộ giải mã)} dùng lịch sử output để tạo biểu diễn ngữ cảnh nhãn hoặc dự đoán ký hiệu kế tiếp. \label{term:joiner}\FirstTerm{joiner}{Joiner (bộ kết hợp)} kết hợp biểu diễn encoder và decoder để tạo điểm số cho các nhãn. Hệ transducer gốc của Graves là một ví dụ về mô hình biến chuỗi input thành chuỗi output mà không cần alignment được gán sẵn \cite{graves2012transduction}; tên và contract cụ thể của ba thành phần vẫn phải đọc từ graph thực tế.
+\label{term:stft}\FirstTerm{stft}{Short-Time Fourier Transform (biến đổi Fourier thời gian ngắn, viết tắt là STFT)} áp dụng biến đổi Fourier lên từng frame để mô tả nội dung tần số thay đổi theo thời gian.
 
-\label{term:autoregressive-loop}\FirstTerm{autoregressive-loop}{Autoregressive loop (vòng lặp tự hồi quy)} tạo output kế tiếp dựa trên output đã tạo trước đó. Vòng lặp này có phụ thuộc tuần tự nên tổng latency không chỉ là một lần chạy encoder. \label{term:cache-state}\FirstTerm{cache-state}{Cache or state (bộ nhớ đệm hoặc trạng thái)} là tensor lưu thông tin từ bước trước để tái sử dụng ở bước sau. \label{term:chunk}\FirstTerm{chunk}{Chunk (đoạn xử lý)} là nhóm frame liên tiếp được đưa qua mô hình trong một lượt streaming. \label{term:context-window}\FirstTerm{context-window}{Context window (cửa sổ ngữ cảnh)} là phạm vi frame quá khứ hoặc tương lai mà phép tính được phép dùng. Zipformer là một kiến trúc encoder ASR có xử lý chuỗi ở nhiều frame rate; bài báo kiến trúc là nguồn cho đặc điểm đó, không phải bằng chứng rằng một export cụ thể hỗ trợ backend nào \cite{yao2024zipformer}.
+\label{term:window-function}\FirstTerm{window-function}{Window function (hàm cửa sổ)} là dãy hệ số nhân với frame trước STFT nhằm kiểm soát ảnh hưởng của việc cắt tín hiệu tại hai biên.
 
-\label{term:wer}\FirstTerm{wer}{Word Error Rate (tỷ lệ lỗi từ, viết tắt là WER)} là edit error rate khi đơn vị so sánh là từ. \label{term:cer}\FirstTerm{cer}{Character Error Rate (tỷ lệ lỗi ký tự, viết tắt là CER)} dùng cùng nguyên tắc nhưng đơn vị là ký tự sau quy tắc chuẩn hóa đã khóa. \label{term:rtf}\FirstTerm{rtf}{Real-Time Factor (hệ số thời gian thực, viết tắt là RTF)} là tỷ số thời gian xử lý trên thời lượng âm thanh trong cùng đơn vị.
+\label{term:mel-filterbank}\FirstTerm{mel-filterbank}{Mel filterbank (bộ lọc Mel)} là một tập bộ lọc gộp năng lượng của các bin phổ thành các dải trên thang Mel.
+
+\label{term:log-mel}\FirstTerm{log-mel}{Log-Mel feature (đặc trưng log-Mel)} là logarit của năng lượng sau bộ lọc Mel, có thêm một ngưỡng sàn dương để tránh logarit của $0$. Tài liệu TorchAudio mô tả MelSpectrogram là phép ghép Spectrogram và MelScale; số Mel bin, window, hop, padding và chuẩn hóa đều là tham số, không phải hằng số phổ quát \cite{torchaudioMelSpectrogram}.
+
+\label{term:asr-encoder}\FirstTerm{asr-encoder}{Encoder (bộ mã hóa)} biến chuỗi frame đặc trưng thành biểu diễn âm học bậc cao.
+
+\label{term:asr-decoder}\FirstTerm{asr-decoder}{Decoder (bộ giải mã)} dùng lịch sử output để tạo biểu diễn ngữ cảnh nhãn hoặc dự đoán ký hiệu kế tiếp.
+
+\label{term:joiner}\FirstTerm{joiner}{Joiner (bộ kết hợp)} kết hợp biểu diễn encoder và decoder để tạo điểm số cho các nhãn. Hệ transducer gốc của Graves là một ví dụ về mô hình biến chuỗi input thành chuỗi output mà không cần alignment được gán sẵn \cite{graves2012transduction}; tên và contract cụ thể của ba thành phần vẫn phải đọc từ graph thực tế.
+
+\label{term:autoregressive-loop}\FirstTerm{autoregressive-loop}{Autoregressive loop (vòng lặp tự hồi quy)} tạo output kế tiếp dựa trên output đã tạo trước đó. Vòng lặp này có phụ thuộc tuần tự nên tổng latency không chỉ là một lần chạy encoder.
+
+\label{term:cache-state}\FirstTerm{cache-state}{Cache or state (bộ nhớ đệm hoặc trạng thái)} là tensor lưu thông tin từ bước trước để tái sử dụng ở bước sau.
+
+\label{term:chunk}\FirstTerm{chunk}{Chunk (đoạn xử lý)} là nhóm frame liên tiếp được đưa qua mô hình trong một lượt streaming.
+
+\label{term:context-window}\FirstTerm{context-window}{Context window (cửa sổ ngữ cảnh)} là phạm vi frame quá khứ hoặc tương lai mà phép tính được phép dùng. Zipformer là một kiến trúc encoder ASR có xử lý chuỗi ở nhiều frame rate; bài báo kiến trúc là nguồn cho đặc điểm đó, không phải bằng chứng rằng một export cụ thể hỗ trợ backend nào \cite{yao2024zipformer}.
+
+\label{term:wer}\FirstTerm{wer}{Word Error Rate (tỷ lệ lỗi từ, viết tắt là WER)} là edit error rate khi đơn vị so sánh là từ.
+
+\label{term:cer}\FirstTerm{cer}{Character Error Rate (tỷ lệ lỗi ký tự, viết tắt là CER)} dùng cùng nguyên tắc nhưng đơn vị là ký tự sau quy tắc chuẩn hóa đã khóa.
+
+\label{term:rtf}\FirstTerm{rtf}{Real-Time Factor (hệ số thời gian thực, viết tắt là RTF)} là tỷ số thời gian xử lý trên thời lượng âm thanh trong cùng đơn vị.
 
 \section{Giải thích trực giác}
 Hãy hình dung waveform là một cuộn băng rất dài. Frame là các cửa sổ nhỏ trượt trên cuộn băng. STFT hỏi trong mỗi cửa sổ có bao nhiêu dao động chậm và nhanh. Mel filterbank gom nhiều ô tần số thành các dải, còn logarit nén khoảng năng lượng lớn. Kết quả là một ``ảnh'' hai chiều: một axis là thời gian, axis kia là dải Mel. Tuy nhiên đây không phải ảnh độc lập; cột sau có quan hệ trực tiếp với cột trước.
@@ -163,21 +185,39 @@ Pipeline nhanh hơn thời gian thực theo boundary đó.
 \subsection{Một calibration set có trạng thái}
 Giả sử mỗi utterance streaming sinh chunk đầu, giữa và cuối. Một thiết kế có thể thu cả input feature và state thật ở ba vị trí. Chunk đầu có state rỗng; chunk giữa có lịch sử speech; chunk cuối có thể chứa speech chuyển sang silence. Đây là nguyên tắc thiết kế, không phải số lượng mẫu bắt buộc. Số mẫu cần đủ để histogram ổn định và phải được kiểm định bằng WER/CER trên tập validation tách biệt.
 
+\subsection*{Khi hai token đổi thứ tự}
+\begin{center}\begin{tabular}{lrrl}\toprule
+Ví dụ giả định & Token A & Token B & Greedy chọn\\\midrule
+FP32 & 2,52 & 2,49 & A\\
+Sau tối ưu & 2,48 & 2,50 & B\\\bottomrule\end{tabular}\end{center}
+Chênh lệch A trừ B từ $0{,}03$ thành $-0{,}02$. Với hai ứng viên, chỉ cần dấu của chênh lệch đổi là token đứng đầu thay đổi. Beam search có thể giữ cả hai ứng viên và chọn theo tổng điểm của chuỗi ở bước sau. Để tìm nơi bắt đầu khác nhau, so logits trên cùng tiền tố trước khi cho hai phiên tự sinh tiếp.
+\bkWarning{Đây là dữ liệu giả định. Không có bằng chứng hai bản ghi khác CPU trong BKMeeting có đúng mẫu logits này.}
+\subsection*{Zipformer và VPCD}
+Voice Activity Detection (VAD) xác định khoảng có tiếng nói. Trong BKMeeting, VPCD là tên mô hình khôi phục dấu câu, chữ hoa và cách trình bày số.
+Với Zipformer, giữ nguyên điểm cắt VAD, frame, chiều dài hợp lệ và trạng thái tìm kiếm. So đầu ra encoder trước khi so điểm do joiner trả về. Với VPCD, đưa cùng bản thô vào tokenizer, so ID, mask và tiền tố decoder. Một lỗi nhận dạng số ở đầu vào có thể trở thành hai ngày khác nhau sau khôi phục văn bản.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+Tác vụ & Cách chọn phép kiểm tra đầu ra\\\midrule
+Phân loại ảnh & So điểm và thứ hạng các lớp dẫn đầu.\\
+Phát hiện vật thể & Ghép các vùng tương ứng trước khi so tọa độ, lớp và điểm tin cậy.\\
+Nhận dạng tiếng nói & So token theo bước, rồi chấm WER và CER theo nhãn.\\
+Sinh văn bản & Cố định tiền tố trước khi kiểm tra chuỗi tự sinh.\\
+Khôi phục văn bản & Ghi riêng dấu câu, chữ hoa và cách trình bày số.\\\bottomrule\end{tabularx}\end{center}
+
 \section{Trường hợp thường gây hiểu nhầm}
 \begin{itemize}
-  \item \textbf{Hiểu nhầm:} Waveform và input graph là một.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Waveform và input graph là một.\par
         \textbf{Đính chính:} Frontend có thể nằm ngoài graph. Khi graph nhận log-Mel, calibration phải chạy đúng frontend rồi đưa tensor log-Mel vào graph; waveform chỉ là dữ liệu nguồn.
-  \item \textbf{Hiểu nhầm:} Mọi frontend đều cho cùng số frame.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Mọi frontend đều cho cùng số frame.\par
         \textbf{Đính chính:} Padding, centering, window length và hop làm thay đổi shape; chỉ áp Công thức~\eqref{eq:frame-count} khi các giả định khớp implementation.
-  \item \textbf{Hiểu nhầm:} State bằng không đại diện cho toàn bộ streaming.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} State bằng không đại diện cho toàn bộ streaming.\par
         \textbf{Đính chính:} Nó chủ yếu đại diện cho bước khởi đầu; state đã tích lũy có thể đổi miền và outlier.
-  \item \textbf{Hiểu nhầm:} WER luôn nằm trong \([0,1]\).\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} WER luôn nằm trong \([0,1]\).\par
         \textbf{Đính chính:} Insertion có thể làm tử số lớn hơn số từ reference, nên WER có thể vượt \(100\%\).
-  \item \textbf{Hiểu nhầm:} CER và WER có thể so trực tiếp.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} CER và WER có thể so trực tiếp.\par
         \textbf{Đính chính:} Hai metric dùng đơn vị và normalization khác nhau; phải so cùng metric trên cùng protocol.
-  \item \textbf{Hiểu nhầm:} Encoder nhanh hơn \(2\times\) nghĩa là ASR nhanh hơn \(2\times\).\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Encoder nhanh hơn \(2\times\) nghĩa là ASR nhanh hơn \(2\times\).\par
         \textbf{Đính chính:} Frontend, decoder, joiner, search, transfer và startup vẫn thuộc độ trễ end-to-end.
-  \item \textbf{Hiểu nhầm:} Kiến trúc được công bố là streaming thì mọi export đều có shape động hoặc hỗ trợ NPU.\par
+  \Needspace{5\baselineskip}\item \textbf{Hiểu nhầm:} Kiến trúc được công bố là streaming thì mọi export đều có shape động hoặc hỗ trợ NPU.\par
         \textbf{Đính chính:} Kiến trúc học máy và contract runtime là hai lớp bằng chứng khác nhau.
 \end{itemize}
 
@@ -189,4 +229,16 @@ Một tập calibration ASR nên có silence đầu/cuối, noise ở mức đ�
 Fixed chunk và fixed state shape thường giúp compiler chuyên biệt hóa, nhưng tài liệu này không khẳng định một shape hoặc operator được HTP hỗ trợ. Support phải kiểm tra theo operator, dtype, rank, attribute, encoding, QAIRT/QNN/ONNX Runtime version và thiết bị cụ thể như Chương~\ref{chap:accelerator-constraints}. Nếu decoder hoặc search ở CPU, cần tính cả transfer và vòng lặp host. Các nguyên tắc này không được biến thành claim về trạng thái project.
 
 \section{Tóm tắt chương}
-ASR biến waveform theo thời gian thành chuỗi output. Frontend thường chia waveform thành frame, tạo STFT, Mel energy và log-Mel. Encoder xử lý chuỗi đặc trưng; decoder và joiner có thể nằm trong vòng lặp tự hồi quy. Streaming thêm chunk, context và state, vì vậy calibration phải đại diện cả dữ liệu âm thanh lẫn trạng thái tích lũy. WER/CER đo lỗi edit theo đơn vị đã khóa; RTF đo thời gian xử lý trên thời lượng audio. Shape, preprocessing, state và host/device boundary đều ảnh hưởng tính đúng và hiệu năng quantization. Speedup một component không thay thế benchmark end-to-end.
+ASR biến âm thanh thành chuỗi ký hiệu. Khi so hai phiên, cần giữ cùng đặc trưng, biên đoạn và trạng thái. Dùng WER và CER với nhãn độc lập, rồi đo thời gian người dùng chờ trên cả hệ thống.
+\section{Thuật ngữ mới của chương}
+Tra cứu các thuật ngữ theo thứ tự chữ cái trong \hyperref[chap:glossary]{Bảng thuật ngữ}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{41mm}X@{}}\toprule
+Thuật ngữ & Cách áp dụng khi kiểm tra\\\midrule
+Frame và chunk & Một chunk chứa nhiều frame. Cố định cách chia khối khi đối chiếu hai lần chạy.\\[4pt]
+Logits & Điểm trước khi chuẩn hóa. Muốn so hai vector điểm, phải giữ cùng từ điển và cùng lịch sử token.\\[4pt]
+Greedy decoding & Lấy ứng viên đứng đầu tại mỗi bước. Thứ tự có thể đảo dù thay đổi điểm rất nhỏ.\\[4pt]
+Beam search & Giữ nhiều giả thuyết. So cả tổng điểm và cách chấm dứt chuỗi.\\[4pt]
+\bottomrule\end{tabularx}\end{center}
+\bkNote{Nếu hai cấu hình cho kết quả giống nhau khi dùng chung tiền tố nhưng lệch khi tự sinh, hãy tìm bước đầu tiên tiền tố thay đổi. Sau bước đó, so trực tiếp hai vector điểm có thể trộn lẫn ảnh hưởng của mô hình và của lịch sử khác nhau.}

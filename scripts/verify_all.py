@@ -27,6 +27,7 @@ def commands(python: str, update_generated: bool = False) -> list[list[str]]:
     result.extend([
         [python, "scripts/generate_glossary.py", "--check"],
         [python, "scripts/verify_examples.py", "--check"],
+        [python, "scripts/matrices.py"],
         [python, "scripts/audit_terms.py"],
         [python, "scripts/audit_symbols.py"],
         [python, "scripts/audit_chapters.py"],

@@ -1,81 +1,24 @@
 # Quantization Guide for Qualcomm NPU
 
-Dự án LaTeX hoàn chỉnh cho giáo trình quantization gồm 11 chương, từ inference, biểu diễn số và tensor đến PTQ, QAT, ràng buộc accelerator, ASR và quyết định triển khai. Dự án có registry thuật ngữ/ký hiệu, ví dụ số machine-readable, hình TikZ tự tạo, bibliography và các cổng audit.
+[Tập II · PDF 1.1](main.pdf) · [Quy chuẩn](AGENTS.md) · [Nhật ký review](reviews/README.md)
 
-Điểm biên dịch chính là `main.tex`; PDF sinh tại `build/main.pdf`.
+Cẩm nang gồm 4 phần, 11 chương và 5 phụ lục. Đọc độc lập hoặc tra cứu Tập I tại docs/report/main.pdf trong bản tích hợp BKMeeting. Dùng Phụ lục A để tìm đúng mục của Report.
 
-## Prerequisites
+## Dựng từ checkout độc lập
 
-- Python 3.11 hoặc mới hơn; các script chỉ dùng Python standard library.
-- TeX Live 2025 có `latexmk`, LuaLaTeX và Biber.
-- Các package/font được khai báo trong `preamble/packages.tex`, gồm Libertinus, `biblatex`, Listings, TikZ và PGFPlots.
+Cần Python 3.11+, TeX Live 2025 đầy đủ, LuaLaTeX, Biber, latexmk và Libertinus. Từ thư mục chứa main.tex, chạy trong Bash.
 
-## Một lệnh kiểm tra portable
-
-Từ thư mục gốc dự án:
-
-```text
+~~~bash
 python scripts/verify_all.py
-```
+cp build/main.pdf main.pdf
+~~~
 
-Lệnh mặc định không viết lại generated source. Nó chạy unit tests, generator ở chế độ freshness check, mọi audit, `compileall`, clean LaTeX build, Biber và LaTeX-log audit. Nếu output stale, verification dừng thay vì tự sửa file. Xem trước chính xác các lệnh mà không chạy chúng:
+Chỉ sao chép PDF khi kiểm tra thành công. Lệnh đầu chạy unit tests, kiểm tra ví dụ, thuật ngữ, ký hiệu, cấu trúc chương và log bản dựng. Không cần dữ liệu giọng nói hay SDK. Nếu hệ thống giới hạn thư mục ghi, đặt TEXMFCACHE vào một thư mục cache đã tạo và có quyền ghi.
 
-```text
-python scripts/verify_all.py --dry-run
-```
+## Cập nhật tài liệu
 
-Khi tác giả chủ đích cập nhật CSV/JSON source, dùng chế độ ghi rồi kiểm tra lại:
-
-```text
-python scripts/verify_all.py --update-generated
-```
-
-## Build flow chi tiết
-
-Authoring update ghi generated files rồi kiểm tra freshness:
-
-```text
-python scripts/generate_glossary.py
-python scripts/verify_examples.py
-python scripts/generate_glossary.py --check
-python scripts/verify_examples.py --check
-```
-
-Verification thông thường chỉ dùng `--check`, sau đó chạy audit/build:
-
-```text
-python scripts/generate_glossary.py --check
-python scripts/verify_examples.py --check
-python scripts/audit_terms.py
-python scripts/audit_symbols.py
-python scripts/audit_chapters.py
-python -m unittest discover -s tests -v
-python -m compileall -q scripts tests
-latexmk -r latexmkrc -outdir=build -C main.tex
-latexmk -r latexmkrc -outdir=build main.tex
-python scripts/audit_latex_log.py build/main.log
-```
-
-Đầu ra LaTeX sinh tự động nằm trong `build/` và không phải source.
-
-## Registry contract
-
-Hai registry chấp nhận đúng ba trạng thái: `draft`, `reviewed`, `approved`.
-
-- Mọi hàng cần `key` duy nhất và đúng số cột theo header.
-- `draft` có thể chưa đầy đủ. Khi key đã xuất hiện trong chapter macro, hàng draft phải có `definition_chapter` và `first_use_anchor` hợp lệ.
-- Term `reviewed`/`approved` phải điền mọi trường, ngoại trừ `abbreviation` và `example` có thể trống khi không áp dụng.
-- Symbol `reviewed`/`approved` phải điền mọi trường; dùng giá trị rõ ràng như `dimensionless` hoặc `none` thay vì để trống khi khái niệm không có đơn vị.
-- Generated glossary và symbol table chỉ publish hàng `approved`. Hàng `draft`/`reviewed` vẫn được audit nhưng không xuất hiện trong tài liệu.
-- Mỗi key reviewed/approved phải có đúng một `FirstTerm` hoặc `FirstSymbol`, sau anchor trong đúng definition chapter. Mọi `Term`, `Acronym`, hoặc `Symbol` thường phải xuất hiện sau first-use; macro key không đăng ký bị từ chối.
-- `latex_symbol` có thể lặp ở các scope khác nhau, nhưng không được trùng trong cùng scope.
-
-`glossary/generated-glossary.tex`, `glossary/generated-symbol-table.tex`, và `examples/generated-values.tex` là output xác định. Không chỉnh tay; dùng generator và `--check` để phát hiện stale output.
-
-## Lệnh đã dùng trên workspace này
-
-Đây chỉ là execution evidence của máy hiện tại, không phải lệnh portable cho người đọc khác:
-
-```text
-D:\Anaconda\envs\speech2text\python.exe scripts\verify_all.py
-```
+- chapters/index.json quy định thứ tự, tiêu đề, label và phần. Các tệp trong figures/part1 là khung LaTeX dùng lại cho nhiều phần.
+- Mở nguồn diagrams/*.drawio, xuất PDF cùng tên với Crop. Dùng nhãn tiếng Việt và xem lại ở kích thước in. Khi có thay đổi, gửi trang render cho reviewer phụ trách chương.
+- Thay đổi examples/examples.json rồi chạy python scripts/verify_examples.py để sinh lại giá trị. Với ví dụ MatMul, sửa examples/matmul.json và chạy python scripts/matrices.py --write. Kiểm tra độc lập kết quả mong đợi trước khi chấp nhận số mới.
+- Nguồn dùng chung v1 được đóng gói theo shared.sha256. Khi cập nhật từ BKMeeting, đồng bộ trước, chạy python scripts/generate_glossary.py rồi kiểm tra lại. Bảng thuật ngữ chỉ xuất dòng approved. Mỗi key có đúng một lần giới thiệu trong chương quy định. Không sửa trực tiếp tệp sinh tự động.
+- Sau khi đưa commit Guide lên remote, cập nhật gitlink trong BKMeeting. Người dùng ở repo cha cần chuyển sang nhánh Guide riêng trước khi sửa trong submodule.

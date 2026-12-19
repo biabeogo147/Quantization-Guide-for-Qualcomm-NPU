@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="range-outlier-comparison" name="Trang 1">
+    <mxGraphModel page="0" grid="1" gridSize="10" pageWidth="800" pageHeight="160">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" vertex="1" value="Toàn tensor &#10;scale = 4" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#EDF2F7;strokeColor=#122E46;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="0" y="0" width="200" height="64" />
+        </mxCell>
+        <mxCell id="3" parent="1" vertex="1" value="-8" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="219" y="0" width="108" height="64" />
+        </mxCell>
+        <mxCell id="4" parent="1" vertex="1" value="-4" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="337" y="0" width="108" height="64" />
+        </mxCell>
+        <mxCell id="5" parent="1" vertex="1" value="0" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="455" y="0" width="108" height="64" />
+        </mxCell>
+        <mxCell id="6" parent="1" vertex="1" value="4" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="573" y="0" width="108" height="64" />
+        </mxCell>
+        <mxCell id="7" parent="1" vertex="1" value="8" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="691" y="0" width="108" height="64" />
+        </mxCell>
+        <mxCell id="8" parent="1" vertex="1" value="Kênh nhỏ &#10;scale = 0,5" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#EDF2F7;strokeColor=#122E46;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="0" y="90" width="200" height="64" />
+        </mxCell>
+        <mxCell id="9" parent="1" vertex="1" value="-1,0" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="219" y="90" width="108" height="64" />
+        </mxCell>
+        <mxCell id="10" parent="1" vertex="1" value="-0,5" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="337" y="90" width="108" height="64" />
+        </mxCell>
+        <mxCell id="11" parent="1" vertex="1" value="0,0" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="455" y="90" width="108" height="64" />
+        </mxCell>
+        <mxCell id="12" parent="1" vertex="1" value="0,5" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="573" y="90" width="108" height="64" />
+        </mxCell>
+        <mxCell id="13" parent="1" vertex="1" value="1,0" style="rounded=0;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#122E46;fillColor=#E6F4F2;strokeColor=#006E69;strokeWidth=1.6;align=center;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="691" y="90" width="108" height="64" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
